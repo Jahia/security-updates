@@ -528,6 +528,9 @@ The settings form (Settings section of the page, server administrators only) is 
 asks for confirmation, then writes the default values. For a user without `admin` the section is read-only: the values are shown as text, in one list per group,
 with no control. While a save runs, the text fields are read-only. Editing a field clears the status message.
 A refused save lists links to the fields to correct ("Settings to correct:").
+While "Use the stores configured at the environment level" (`useForgeSettings`) is on, the default store
+address cannot be edited: turn the option off to change it. Its value is still saved, and still read when no
+store is configured at the environment level. A default store address that the server refuses stays editable.
 A change to the checks (`enabled`, `refreshIntervalHours`, `useForgeSettings`, `defaultStoreUrl`,
 `extraFeedUrls`) restarts the schedule. The page then says "Settings saved. The next check runs in about one
 minute." when checks are on. Otherwise (for example a banner or email change) it says "Settings saved. They apply at

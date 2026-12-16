@@ -200,12 +200,13 @@
         "help": "Un nombre entier d’heures, de 1 à 720 (30 jours). Après une modification, la vérification suivante a lieu environ une minute plus tard."
       },
       "useForgeSettings": {
-        "label": "Utiliser les stores de la gestion des modules",
+        "label": "Utiliser les stores configurés au niveau de l’environnement",
         "help": "Interroge les stores configurés dans la gestion des modules, avec leurs noms d’utilisateur et mots de passe."
       },
       "defaultStoreUrl": {
         "label": "Adresse du store par défaut",
-        "help": "Interrogé quand aucun store ne vient de la gestion des modules. Une adresse https, par exemple https://store.jahia.com. Laissez vide pour n’interroger aucun store par défaut."
+        "help": "Interrogé quand l’option ci-dessus est désactivée, ou quand aucun store n’est configuré au niveau de l’environnement. Une adresse https, par exemple https://store.jahia.com. Laissez vide pour n’interroger aucun store par défaut.",
+        "disabled": "Non modifiable pour l’instant : désactivez « Utiliser les stores configurés au niveau de l’environnement » ci-dessus pour la modifier."
       },
       "extraFeedUrls": {
         "label": "Autres adresses de données de sécurité",

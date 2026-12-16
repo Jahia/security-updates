@@ -4,6 +4,14 @@ All notable changes to this module are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the module follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Settings tab: the option "Use the stores of Manage modules" is now "Use the stores configured at the
+  environment level". While it is on, the default store address is disabled, with a note that says how to
+  change it. The value is still saved, and still read when no store is configured at the environment level.
+
 ## [1.0.0] - 2026-11-18
 
 First release (1.0.0). It requires Jahia 8.2.3.7 or later.

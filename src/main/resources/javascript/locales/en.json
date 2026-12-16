@@ -200,12 +200,13 @@
         "help": "A whole number of hours, from 1 to 720 (30 days). After a change, the next check runs about one minute later."
       },
       "useForgeSettings": {
-        "label": "Use the stores of Manage modules",
+        "label": "Use the stores configured at the environment level",
         "help": "Checks the stores configured in Manage modules, with their user names and passwords."
       },
       "defaultStoreUrl": {
         "label": "Default store address",
-        "help": "Checked when no store comes from Manage modules. An https address, for example https://store.jahia.com. Leave it empty to check no default store."
+        "help": "Checked when the option above is off, or when no store is configured at the environment level. An https address, for example https://store.jahia.com. Leave it empty to check no default store.",
+        "disabled": "Cannot be changed now: turn off \"Use the stores configured at the environment level\" above to change it."
       },
       "extraFeedUrls": {
         "label": "Other security data addresses",

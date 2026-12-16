@@ -267,6 +267,7 @@ export const SettingsForm = ({onSettingsChanged}) => {
     }
 
     const fieldProps = {form, errors, onChange, isBusy: isSaving};
+    const isDefaultStoreLocked = form.useForgeSettings && !errors.defaultStoreUrl;
     return (
         <Section>
             <Typography className={styles.text}>{t('settings.intro')}</Typography>
@@ -277,7 +278,16 @@ export const SettingsForm = ({onSettingsChanged}) => {
                         <SwitchField field="enabled" {...fieldProps}/>
                         <TextField field="refreshIntervalHours" type="number" {...fieldProps}/>
                         <SwitchField field="useForgeSettings" {...fieldProps}/>
-                        <TextField field="defaultStoreUrl" type="text" {...fieldProps}/>
+                        {/* Disabled, not cleared: the value is still saved, and still read when no store is
+                            configured at the environment level (StoreTargets). A refused value stays editable, so
+                            the link of the alert can focus it and the save is never blocked. */}
+                        <TextField
+                            field="defaultStoreUrl"
+                            type="text"
+                            isDisabled={isDefaultStoreLocked}
+                            note={isDefaultStoreLocked ? t('settings.fields.defaultStoreUrl.disabled') : undefined}
+                            {...fieldProps}
+                        />
                         <TextField field="extraFeedUrls" type="textarea" {...fieldProps}/>
                     </fieldset>
                     <fieldset className={styles.group}>
