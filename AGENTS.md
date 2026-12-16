@@ -159,6 +159,13 @@ the first commit after the release sets it to the next SNAPSHOT (`yarn sync-pom`
 `rootComponentVersion` is not a way out: it is read only with `rootComponentAutodetect: false`, which drops the
 author, licence, purl and links of the root component.
 
+CI (`.github/workflows/on-merge.yml`, on each push to `main`): builds with `jahia/jahia-modules-action`, then merges
+every `*.cdx.json` and `*bom.json` of the uploaded `target/` (the Maven BOM and the webpack BOM) and sends it to
+Dependency-Track. The workflow grants no permission at workflow level (SonarQube `githubactions:S8264`), only
+`contents: read` per job. Actions are pinned by commit SHA (Dependabot `github-actions` updates them), and
+`cyclonedx/cyclonedx-cli` by digest (update the digest by hand with its tag). The sub-actions that
+`jahia-modules-action` calls stay on its own `@v2`. A 429 from Maven Central fails the build: re-run the job.
+
 ## Tests
 
 - Java unit tests: `src/test/java` (JUnit 5, AssertJ, Mockito 4); JaCoCo report in `target/site/jacoco`.
@@ -179,7 +186,7 @@ author, licence, purl and links of the root component.
   email per period (`email-daily.yml`).
   Spec `08-securityUpdates-StoreErrors.cy.ts` covers the store error pages: the `storefixture` nginx has a
   test-only njs switch on port 8081 that changes the answer of the fixture store. Jahia is bound to 127.0.0.1 in the tests.
-  Run: build the jar, create `tests/.env` from `tests/.env.example` (placeholders only, committed by the
+  Run: build the jar (`ci.build.sh` first empties `tests/artifacts/` of jars, so only the new one is provisioned), create `tests/.env` from `tests/.env.example` (placeholders only, committed by the
   maintainer), then `cd tests && bash ci.build.sh && bash ci.startup.sh`. Never read or write a `.env` file
   with real values in an assistant session. `.env` stays in the Cypress image on purpose: `@jahia/cypress` builds with its own
   `env.Dockerfile` and its scripts source `.env` in the container. Remove the images after a run. The image contains `tests/.env`: never push `TESTS_IMAGE`.

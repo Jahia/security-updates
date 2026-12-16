@@ -11,6 +11,8 @@ on:
       - '**'
 
 # No permission by default: each job grants what it needs.
+# Actions are pinned by commit SHA (Dependabot updates them), and third-party images by digest, because the jobs
+# receive secrets. The jahia-docker-mvn-cache image stays on its tag: Jahia rebuilds it to refresh the Maven cache.
 permissions: {}
 
 jobs:
@@ -25,8 +27,8 @@ jobs:
         username: ${{ secrets.GH_PACKAGES_USERNAME }}
         password: ${{ secrets.GH_PACKAGES_TOKEN }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: jahia/jahia-modules-action/build@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jahia/jahia-modules-action/build@800ec547782bb58efba744a8edf4203cbe281073 # v2.116.0
         with:
           nexus_username: ${{ secrets.NEXUS_USERNAME }}
           nexus_password: ${{ secrets.NEXUS_PASSWORD }}
@@ -38,9 +40,9 @@ jobs:
     permissions:
       contents: read
     container:
-      image: cyclonedx/cyclonedx-cli:0.24.2
+      image: cyclonedx/cyclonedx-cli:0.24.2@sha256:c7d71852320da2d24fdc3f3dea8895b562e411cce43abb4c6817dc155bf54689
     steps:
-      - uses: jahia/jahia-modules-action/sbom-processing@v2
+      - uses: jahia/jahia-modules-action/sbom-processing@800ec547782bb58efba744a8edf4203cbe281073 # v2.116.0
         with:
           dependencytrack_hostname: ${{ vars.DEPENDENCYTRACK_HOSTNAME }}
           dependencytrack_apikey: ${{ secrets.DEPENDENCYTRACK_APIKEY }}
