@@ -112,6 +112,9 @@ export const SettingsForm = ({onSettingsChanged}) => {
     const [applied, setApplied] = useState('');
     // The settings as the server last returned them: a save says when the check schedule restarts.
     const [saved, setSaved] = useState(null);
+    // The server refused the default store address: it stays editable, even while the stores of the environment are
+    // in use, until the next successful save or reset (an edit clears its error, not this).
+    const [isDefaultStoreRefused, setDefaultStoreRefused] = useState(false);
     const busy = useRef(false);
     const isFocusOnError = useRef(false);
     const focusNext = useRef(null);
@@ -195,6 +198,10 @@ export const SettingsForm = ({onSettingsChanged}) => {
     const showErrors = (byField, general) => {
         isFocusOnError.current = true;
         setErrors(byField);
+        if (byField.defaultStoreUrl) {
+            setDefaultStoreRefused(true);
+        }
+
         setFormError(general || 'invalid');
         setStatus('');
     };
@@ -205,6 +212,7 @@ export const SettingsForm = ({onSettingsChanged}) => {
             setForm(fromSettings(result.settings));
             setSaved(result.settings);
             setErrors({});
+            setDefaultStoreRefused(false);
             setFormError(null);
             setStatus(t(restartsSchedule(saved, result.settings) ? `settings.${done}` : `settings.${done}Now`));
             window.dispatchEvent(new CustomEvent(CHANGED_EVENT));
@@ -267,7 +275,7 @@ export const SettingsForm = ({onSettingsChanged}) => {
     }
 
     const fieldProps = {form, errors, onChange, isBusy: isSaving};
-    const isDefaultStoreLocked = form.useForgeSettings && !errors.defaultStoreUrl;
+    const isDefaultStoreLocked = form.useForgeSettings && !isDefaultStoreRefused;
     return (
         <Section>
             <Typography className={styles.text}>{t('settings.intro')}</Typography>

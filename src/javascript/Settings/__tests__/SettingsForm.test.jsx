@@ -331,9 +331,29 @@ describe('SettingsForm', () => {
             fireEvent.click(links[1]);
             expect(document.activeElement).toBe(field('defaultStoreUrl'));
 
-            // A corrected field leaves the list.
+            // A corrected field leaves the list, and stays editable until the next successful save.
             fireEvent.change(field('defaultStoreUrl'), {target: {value: 'https://ok.example'}});
             expect(within(screen.getByRole('alert')).getAllByRole('link')).toHaveLength(1);
+            expect(field('defaultStoreUrl')).not.toBeDisabled();
+            expect(field('defaultStoreUrl')).toHaveValue('https://ok.example');
+            expect(document.getElementById('security-updates-setting-defaultStoreUrl-note')).toBeNull();
+        });
+
+        test('the default store address locks again after the next successful save', async () => {
+            update.mockImplementationOnce(() => Promise.resolve({data: {securityUpdates: {updateSettings: {ok: false, settings: null, errors: [
+                {field: 'defaultStoreUrl', code: 'NOT_HTTPS'}
+            ]}}}}));
+            render(<SettingsForm/>);
+            fireEvent.click(save());
+            await screen.findByRole('alert');
+            fireEvent.change(field('defaultStoreUrl'), {target: {value: 'https://ok.example'}});
+            expect(field('defaultStoreUrl')).not.toBeDisabled();
+
+            fireEvent.click(save());
+            await waitFor(() => expect(status()).toHaveTextContent('settings.saved'));
+
+            expect(field('useForgeSettings')).toBeChecked();
+            expect(field('defaultStoreUrl')).toBeDisabled();
         });
 
         test('a refused save without field errors has no list of settings', async () => {
