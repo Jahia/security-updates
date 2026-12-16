@@ -90,3 +90,13 @@ updates:
       # JUnit 6 requires Java 17; the module builds on Java 11
       - dependency-name: "org.junit*"
         update-types: ["version-update:semver-major"]
+
+  # The actions of the workflows are pinned by commit SHA: Dependabot moves the SHA and its version comment.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
