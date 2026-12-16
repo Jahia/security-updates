@@ -622,13 +622,27 @@ describe('showSecurityBanner', () => {
             expect(css).toMatch(/\[data-layout="bar"\] p \{[^}]*max-width: 80ch/);
         });
 
-        test('sits under the Jahia dialogs (z-index 1300), so that a full-screen dialog is never covered', async () => {
+        test('sits under the full-screen content editor (z-index 1031, jContent ContentEditorModal.scss), so that its Save button is never covered', async () => {
             await show(fetchAnswering(answer({position: 'TOP'})));
 
             const css = document.getElementById('security-updates-banner-style').textContent;
-            const zIndex = Number(css.match(/z-index: (\d+)/)[1]);
-            expect(zIndex).toBeGreaterThan(1200);
-            expect(zIndex).toBeLessThan(1300);
+            const zIndexes = [...css.matchAll(/z-index: (\d+)/g)].map(match => Number(match[1]));
+            expect(zIndexes.length).toBeGreaterThan(0);
+            zIndexes.forEach(zIndex => expect(zIndex).toBeLessThan(1031));
+        });
+
+        test('is hidden while a modal dialog hides the rest of the page (Material UI sets aria-hidden on the body children)', async () => {
+            await show(fetchAnswering(answer({position: 'TOP'})));
+            const element = banner();
+            expect(window.getComputedStyle(element).visibility).not.toBe('hidden');
+
+            // What Material UI's ModalManager does to every other child of the body when a dialog opens, then closes.
+            element.setAttribute('aria-hidden', 'true');
+            expect(window.getComputedStyle(element).visibility).toBe('hidden');
+            expect(window.getComputedStyle(element.querySelector('a')).visibility).toBe('hidden');
+
+            element.removeAttribute('aria-hidden');
+            expect(window.getComputedStyle(element).visibility).not.toBe('hidden');
         });
 
         test('lists the four positions', () => {

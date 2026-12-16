@@ -12,6 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   environment level". While it is on, the default store address is disabled, with a note that says how to
   change it. The value is still saved, and still read when no store is configured at the environment level.
 
+### Fixed
+
+- The banner covered the Save button of the content editor in advanced mode (full screen), which jContent shows
+  under the other dialogs (z-index 1031). The banner now sits under it, and it is hidden while a dialog is open.
+
 ## [1.0.0] - 2026-11-18
 
 First release (1.0.0). It requires Jahia 8.2.3.7 or later.

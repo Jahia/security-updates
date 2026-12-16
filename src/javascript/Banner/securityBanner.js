@@ -64,19 +64,23 @@ const BANNER_QUERY = 'query SecurityUpdatesBanner { jcr { nodeByPath(path: "/") 
 // when it cannot be hidden; its padding keeps the 5px focus ring of the link and the button inside the scrolling box.
 // It stays fixed rather than in the flow: the Jahia interface fills the viewport and scrolls
 // inside its own containers, so an element after it in the body would be out of view.
-// Its z-index is above the Jahia layout and its drawers (Material UI: 1200 at most), below the dialogs (1300), menus
-// and tooltips: a full-screen dialog such as the content editor opens over the banner, never under it.
+// Its z-index is above the Jahia layout and below every overlay of the Jahia UI: the dialogs (1300), menus and
+// tooltips, and the full-screen content editor (jContent's advanced mode), which lowers its own z-index to 1031
+// (ContentEditorModal.scss), so the banner never covers its Save button.
+// While a modal dialog is open, Material UI sets aria-hidden on every other child of the body, the banner included:
+// the banner is then hidden too, so that no part of it stays visible and clickable while screen readers ignore it.
 // A bar (TOP, BOTTOM) spans the window and covers nothing: the body gets a padding as tall as the bar on its edge, and
 // the Jahia layout (Moonstone's LayoutApp, 100vh high) is shortened by as much. Its text is at most 80 characters
 // wide (WCAG 1.4.8).
 const CSS = `
-#${BANNER_ID} { position: fixed; right: 1rem; bottom: 1rem; z-index: 1250;
+#${BANNER_ID} { position: fixed; right: 1rem; bottom: 1rem; z-index: 1030;
   max-width: min(30rem, calc(100vw - 2rem)); display: flex; flex-wrap: wrap; gap: 0.5rem 1rem;
   align-items: center; padding: 0.5rem 1rem; border-radius: 4px;
   background: var(--security-updates-banner-bg, ${DEFAULT_BANNER_BACKGROUND}); color: var(--security-updates-banner-fg, ${DEFAULT_BANNER_TEXT});
   font-family: var(--moon-font-family, 'Nunito Sans', sans-serif); font-size: 0.875rem; line-height: 1.5;
   box-shadow: 0 4px 16px rgba(0, 0, 0, .35); }
 #${BANNER_ID}[data-layout="box"] { flex-wrap: nowrap; align-items: flex-start; }
+#${BANNER_ID}[aria-hidden="true"] { visibility: hidden; }
 #${BANNER_ID}[data-position="top"] { top: 1rem; bottom: auto; }
 #${BANNER_ID} p { margin: 0; flex: 1 1 auto; min-width: 0; }
 #${BANNER_ID} a, #${BANNER_ID} button { display: inline-flex; align-items: center; justify-content: center;
