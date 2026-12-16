@@ -64,21 +64,26 @@ const BANNER_QUERY = 'query SecurityUpdatesBanner { jcr { nodeByPath(path: "/") 
 // when it cannot be hidden; its padding keeps the 5px focus ring of the link and the button inside the scrolling box.
 // It stays fixed rather than in the flow: the Jahia interface fills the viewport and scrolls
 // inside its own containers, so an element after it in the body would be out of view.
-// Its z-index is above the Jahia layout and its drawers (Material UI: 1200 at most), below the dialogs (1300), menus
-// and tooltips: a full-screen dialog such as the content editor opens over the banner, never under it.
+// Its z-index is above the Jahia layout and below every overlay of the Jahia UI: the dialogs (1300), menus and
+// tooltips, and the full-screen content editor (jContent's advanced mode), which lowers its own z-index to 1031
+// (ContentEditorModal.scss), so the banner never covers its Save button.
+// While a modal dialog is open, Material UI sets aria-hidden on every other child of the body, the banner included:
+// the banner is then hidden too, so that no part of it stays visible and clickable while screen readers ignore it.
 // A bar (TOP, BOTTOM) spans the window and covers nothing: the body gets a padding as tall as the bar on its edge, and
 // the Jahia layout (Moonstone's LayoutApp, 100vh high) is shortened by as much. Its text is at most 80 characters
 // wide (WCAG 1.4.8).
 const CSS = `
-#${BANNER_ID} { position: fixed; right: 1rem; bottom: 1rem; z-index: 1250;
+#${BANNER_ID} { position: fixed; right: 1rem; bottom: 1rem; z-index: 1030;
   max-width: min(30rem, calc(100vw - 2rem)); display: flex; flex-wrap: wrap; gap: 0.5rem 1rem;
   align-items: center; padding: 0.5rem 1rem; border-radius: 4px;
   background: var(--security-updates-banner-bg, ${DEFAULT_BANNER_BACKGROUND}); color: var(--security-updates-banner-fg, ${DEFAULT_BANNER_TEXT});
   font-family: var(--moon-font-family, 'Nunito Sans', sans-serif); font-size: 0.875rem; line-height: 1.5;
   box-shadow: 0 4px 16px rgba(0, 0, 0, .35); }
 #${BANNER_ID}[data-layout="box"] { flex-wrap: nowrap; align-items: flex-start; }
+#${BANNER_ID}[aria-hidden="true"] { visibility: hidden; }
 #${BANNER_ID}[data-position="top"] { top: 1rem; bottom: auto; }
-#${BANNER_ID} p { margin: 0; flex: 1 1 auto; min-width: 0; }
+#${BANNER_ID} p { margin: 0; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0.5rem; }
+#${BANNER_ID} .security-updates-banner-icon { flex: none; width: 1.5rem; height: 1.5rem; }
 #${BANNER_ID} a, #${BANNER_ID} button { display: inline-flex; align-items: center; justify-content: center;
   min-height: 2.75rem; min-width: 2.75rem; box-sizing: border-box; }
 #${BANNER_ID} a { display: flex; justify-content: flex-start; color: var(--security-updates-banner-fg, ${DEFAULT_BANNER_TEXT});
@@ -95,7 +100,7 @@ const CSS = `
   justify-content: center; border-radius: 0; box-shadow: none; }
 #${BANNER_ID}[data-layout="bar"][data-position="top"] { top: 0; bottom: auto; }
 #${BANNER_ID}[data-layout="bar"][data-position="bottom"] { top: auto; bottom: 0; }
-#${BANNER_ID}[data-layout="bar"] p { flex: 0 1 80ch; max-width: 80ch; margin: 0 auto; }
+#${BANNER_ID}[data-layout="bar"] p { flex: 0 1 80ch; max-width: 80ch; margin: 0 auto; justify-content: center; }
 #${BANNER_ID}[data-layout="bar"] a { justify-content: center; text-align: center; }
 html[${SPACE_ATTRIBUTE}="top"] body { padding-top: var(${SPACE_VARIABLE}, 0px); }
 html[${SPACE_ATTRIBUTE}="bottom"] body { padding-bottom: var(${SPACE_VARIABLE}, 0px); }
@@ -423,7 +428,7 @@ const createElement = (t, position) => {
     const link = document.createElement('a');
     link.href = adminUrl(ROUTE_KEY);
     link.setAttribute('data-sel-role', 'security-updates-banner-link');
-    text.append(link);
+    text.append(warningIcon(), link);
     // The region is not live; this hidden status line announces the banner, after it is in the page, when what it
     // counts has changed.
     const live = document.createElement('span');
@@ -477,6 +482,23 @@ const hide = element => {
         feedbackTimer = null;
         feedback.textContent = hiddenText(t, dismissal, language);
     }, FEEDBACK_DELAY_MS);
+};
+
+// The warning sign of Moonstone (its Warning icon), before the message, in the text colour (so at least 7:1).
+// Decorative: the message says what it is about, so the icon is hidden from screen readers and never focused.
+const WARNING_PATH = 'M1 21H23L12 2L1 21ZM13 18H11V16H13V18ZM13 14H11V10H13V14Z';
+const warningIcon = () => {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.setAttribute('class', 'security-updates-banner-icon');
+    svg.setAttribute('data-sel-role', 'security-updates-banner-icon');
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', WARNING_PATH);
+    path.setAttribute('fill', 'currentColor');
+    svg.append(path);
+    return svg;
 };
 
 // The usual cross of a close button, decorative: the button is named by its aria-label.
@@ -636,7 +658,7 @@ export const showSecurityBanner = async ({
         const banner = await fetchBanner(fetchImpl);
         onFetched();
         const dismissal = banner && {
-            policy: banner.dismissPolicy || 'SESSION',
+            policy: banner.dismissPolicy || 'NEVER',
             hours: banner.dismissHours || 24,
             keys: storedKeysOf(banner),
             userKey: isToken(banner.userToken) ? banner.userToken : null,

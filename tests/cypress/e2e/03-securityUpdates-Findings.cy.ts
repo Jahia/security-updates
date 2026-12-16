@@ -14,8 +14,8 @@ import {
  *   - JSA-2099-0002: security-updates fixed in 99.0.0            -> affected, 99.0.0 is compatible
  *   - JSA-2099-0003: security-updates fixed in 0.1.0             -> not affected (installed is newer)
  *   - JSA-2099-0004: a module that is not installed              -> no row
- *   - an owner flag (high) on security-updates 1.0.1 (same major) -> affected, 1.0.1 requires Jahia 8.99
- * The module under test is installed as 1.0.0-SNAPSHOT.
+ *   - an owner flag (high) on security-updates 1.99.0 (same major) -> affected, 1.99.0 requires Jahia 8.99
+ * The module under test is installed as its 1.x SNAPSHOT version, below 1.99.0 and above 0.1.0.
  */
 describe('Security updates: findings from a known store', () => {
     const REGION = '[role="region"][aria-labelledby="security-updates-findings-title"]';
@@ -76,7 +76,7 @@ describe('Security updates: findings from a known store', () => {
     it('reports the owner flag separately, with its Jahia requirement', () => {
         readReport().then(report => {
             const owner = row(report, 'security-updates', 'OWNER_REPORTED');
-            expect(owner.recommendedVersion).to.equal('1.0.1');
+            expect(owner.recommendedVersion).to.equal('1.99.0');
             expect(owner.compatibility).to.equal('INCOMPATIBLE');
             expect(owner.requiredJahiaVersion).to.equal('8.99.0.0');
             expect(owner.severity).to.equal('HIGH');
@@ -116,7 +116,7 @@ describe('Security updates: findings from a known store', () => {
             cy.contains('a', 'Jahia upgrade documentation').should('have.attr', 'href').and('match', /^https:\/\//);
         });
         cy.get(`${REGION} tbody`).contains('tr', 'Reported by the module owner').within(() => {
-            cy.contains('1.0.1').should('be.visible');
+            cy.contains('1.99.0').should('be.visible');
             cy.contains('Minimum Jahia: 8.99.0.0').should('be.visible');
             cy.contains('GHSA-2c2c-3f3f-4g4g').should('be.visible');
             cy.contains('a', 'Update security-updates in Manage modules')

@@ -5,5 +5,5 @@
     "groupId": "org.jahia.community", "name": "security-updates", "title": "Security updates", "status": "community",
     "versions": [
       {"version": "99.0.0", "requiredVersion": "version-8.2.0.0", "downloadUrl": "http://storefixture/security-updates-99.0.0.jar"},
-      {"version": "1.0.1", "requiredVersion": "version-8.99.0.0", "downloadUrl": "http://storefixture/security-updates-1.0.1.jar"}
+      {"version": "1.99.0", "requiredVersion": "version-8.99.0.0", "downloadUrl": "http://storefixture/security-updates-1.99.0.jar"}
     ]}]}]

@@ -54,7 +54,7 @@ public @interface SecurityUpdatesConfig {
             @Option(label = "%dismiss.HOURS", value = "HOURS"),
             @Option(label = "%dismiss.UNTIL_CHANGE", value = "UNTIL_CHANGE"),
             @Option(label = "%dismiss.NEVER", value = "NEVER")})
-    String bannerDismissPolicy() default "SESSION";
+    String bannerDismissPolicy() default "NEVER";
 
     @AttributeDefinition(name = "%bannerDismissHours", description = "%bannerDismissHours.desc", min = "1", max = "720")
     int bannerDismissHours() default BannerSettings.DEFAULT_DISMISS_HOURS;

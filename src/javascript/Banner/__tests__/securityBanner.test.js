@@ -333,6 +333,12 @@ describe('showSecurityBanner', () => {
             expect(dismissButton().getAttribute('aria-label')).toBe('banner.dismiss');
         });
 
+        test('without a policy in the answer, the default applies: NEVER, no hide button', async () => {
+            await show(fetchAnswering(answer({dismissPolicy: null})));
+            expect(banner()).not.toBeNull();
+            expect(dismissButton()).toBeNull();
+        });
+
         test('a new advisory for a component already hidden shows the banner again', async () => {
             await show(fetchAnswering(answer({dismissPolicy: 'UNTIL_CHANGE'})));
             dismissButton().click();
@@ -407,6 +413,29 @@ describe('showSecurityBanner', () => {
     });
 
     describe('presentation', () => {
+        test('starts the message with a decorative warning icon in the text colour, kept when the message changes', async () => {
+            await show(fetchAnswering(answer()));
+
+            const text = banner().querySelector('p');
+            const icon = text.firstElementChild;
+            expect(icon.tagName.toLowerCase()).toBe('svg');
+            expect(icon.getAttribute('data-sel-role')).toBe('security-updates-banner-icon');
+            // Decorative: the message says it all, so the icon is not read and never takes the focus.
+            expect(icon.getAttribute('aria-hidden')).toBe('true');
+            expect(icon.getAttribute('focusable')).toBe('false');
+            expect(icon.querySelector('path').getAttribute('fill')).toBe('currentColor');
+            expect(icon.nextElementSibling.getAttribute('data-sel-role')).toBe('security-updates-banner-link');
+            // Not in the link: the link's name is the message only.
+            expect(banner().querySelector('a svg')).toBeNull();
+            const css = document.getElementById('security-updates-banner-style').textContent;
+            expect(css).toMatch(/\.security-updates-banner-icon \{[^}]*flex: none/);
+
+            await show(fetchAnswering(answer({count: 3})));
+
+            expect(banner().querySelectorAll('p > svg')).toHaveLength(1);
+            expect(banner().querySelector('p').firstElementChild.tagName.toLowerCase()).toBe('svg');
+        });
+
         test('applies the configured colours, used by the text, the link, the button and the focus ring', async () => {
             await show(fetchAnswering(answer({backgroundColor: '#0B3D91', textColor: '#FFFFFF'})));
 
@@ -622,13 +651,27 @@ describe('showSecurityBanner', () => {
             expect(css).toMatch(/\[data-layout="bar"\] p \{[^}]*max-width: 80ch/);
         });
 
-        test('sits under the Jahia dialogs (z-index 1300), so that a full-screen dialog is never covered', async () => {
+        test('sits under the full-screen content editor (z-index 1031, jContent ContentEditorModal.scss), so that its Save button is never covered', async () => {
             await show(fetchAnswering(answer({position: 'TOP'})));
 
             const css = document.getElementById('security-updates-banner-style').textContent;
-            const zIndex = Number(css.match(/z-index: (\d+)/)[1]);
-            expect(zIndex).toBeGreaterThan(1200);
-            expect(zIndex).toBeLessThan(1300);
+            const zIndexes = [...css.matchAll(/z-index: (\d+)/g)].map(match => Number(match[1]));
+            expect(zIndexes.length).toBeGreaterThan(0);
+            zIndexes.forEach(zIndex => expect(zIndex).toBeLessThan(1031));
+        });
+
+        test('is hidden while a modal dialog hides the rest of the page (Material UI sets aria-hidden on the body children)', async () => {
+            await show(fetchAnswering(answer({position: 'TOP'})));
+            const element = banner();
+            expect(window.getComputedStyle(element).visibility).not.toBe('hidden');
+
+            // What Material UI's ModalManager does to every other child of the body when a dialog opens, then closes.
+            element.setAttribute('aria-hidden', 'true');
+            expect(window.getComputedStyle(element).visibility).toBe('hidden');
+            expect(window.getComputedStyle(element.querySelector('a')).visibility).toBe('hidden');
+
+            element.removeAttribute('aria-hidden');
+            expect(window.getComputedStyle(element).visibility).not.toBe('hidden');
         });
 
         test('lists the four positions', () => {

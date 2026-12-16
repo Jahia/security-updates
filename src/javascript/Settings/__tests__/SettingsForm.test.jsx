@@ -325,12 +325,35 @@ describe('SettingsForm', () => {
                 .toEqual(['settings.fields.refreshIntervalHours.label', 'settings.fields.defaultStoreUrl.label']);
             expect(links[1]).toHaveAttribute('href', '#security-updates-setting-defaultStoreUrl');
 
+            // Refused, the default store address is editable even with the stores of the environment in use.
+            expect(field('useForgeSettings')).toBeChecked();
+            expect(field('defaultStoreUrl')).not.toBeDisabled();
             fireEvent.click(links[1]);
             expect(document.activeElement).toBe(field('defaultStoreUrl'));
 
-            // A corrected field leaves the list.
+            // A corrected field leaves the list, and stays editable until the next successful save.
             fireEvent.change(field('defaultStoreUrl'), {target: {value: 'https://ok.example'}});
             expect(within(screen.getByRole('alert')).getAllByRole('link')).toHaveLength(1);
+            expect(field('defaultStoreUrl')).not.toBeDisabled();
+            expect(field('defaultStoreUrl')).toHaveValue('https://ok.example');
+            expect(document.getElementById('security-updates-setting-defaultStoreUrl-note')).toBeNull();
+        });
+
+        test('the default store address locks again after the next successful save', async () => {
+            update.mockImplementationOnce(() => Promise.resolve({data: {securityUpdates: {updateSettings: {ok: false, settings: null, errors: [
+                {field: 'defaultStoreUrl', code: 'NOT_HTTPS'}
+            ]}}}}));
+            render(<SettingsForm/>);
+            fireEvent.click(save());
+            await screen.findByRole('alert');
+            fireEvent.change(field('defaultStoreUrl'), {target: {value: 'https://ok.example'}});
+            expect(field('defaultStoreUrl')).not.toBeDisabled();
+
+            fireEvent.click(save());
+            await waitFor(() => expect(status()).toHaveTextContent('settings.saved'));
+
+            expect(field('useForgeSettings')).toBeChecked();
+            expect(field('defaultStoreUrl')).toBeDisabled();
         });
 
         test('a refused save without field errors has no list of settings', async () => {
@@ -699,6 +722,33 @@ describe('SettingsForm', () => {
 
         expect(field('bannerDismissHours')).not.toBeDisabled();
         expect(document.getElementById('security-updates-setting-bannerDismissHours-note')).toBeNull();
+    });
+
+    test('the default store address cannot be edited while the stores of the environment are used, and says so', () => {
+        render(<SettingsForm/>);
+        const url = field('defaultStoreUrl');
+        expect(field('useForgeSettings')).toBeChecked();
+        expect(url).toBeDisabled();
+        expect(url).toHaveValue('https://store.jahia.com');
+        const note = document.getElementById('security-updates-setting-defaultStoreUrl-note');
+        expect(note).toHaveTextContent('settings.fields.defaultStoreUrl.disabled');
+        expect(url.getAttribute('aria-describedby').split(' ')).toContain(note.id);
+
+        fireEvent.click(field('useForgeSettings'));
+
+        expect(field('defaultStoreUrl')).not.toBeDisabled();
+        expect(document.getElementById('security-updates-setting-defaultStoreUrl-note')).toBeNull();
+    });
+
+    test('the default store address is kept and saved while it is disabled', async () => {
+        render(<SettingsForm/>);
+        fireEvent.click(save());
+
+        await waitFor(() => expect(update).toHaveBeenCalled());
+        expect(update.mock.calls[0][0].variables.input).toEqual(expect.objectContaining({
+            useForgeSettings: true,
+            defaultStoreUrl: 'https://store.jahia.com'
+        }));
     });
 
     // Wiring test: it reads the data-moonstone markers of the Jest double (which components are used), not real Moonstone.

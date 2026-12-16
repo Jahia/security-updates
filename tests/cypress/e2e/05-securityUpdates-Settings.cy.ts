@@ -104,6 +104,26 @@ describe('Security updates: settings', () => {
         cy.contains('Only server administrators can change these settings').should('not.exist');
     });
 
+    it('the default store address is disabled while the stores configured at the environment level are used', () => {
+        cy.login();
+        cy.visit(SETTINGS_PATH);
+        cy.get('label[for="security-updates-setting-useForgeSettings"]')
+            .should('contain', 'Use the stores configured at the environment level');
+        cy.get(`${field('defaultStoreUrl')}-note`).should('not.exist');
+
+        // Not saved: the page is left without saving, and the fixture keeps useForgeSettings=false.
+        cy.get(field('useForgeSettings')).check({force: true});
+        cy.get(field('defaultStoreUrl')).should('be.disabled').and('have.value', 'https://storefixture');
+        cy.get(`${field('defaultStoreUrl')}-note`)
+            .should('contain', 'turn off "Use the stores configured at the environment level" above');
+        cy.get(field('defaultStoreUrl')).invoke('attr', 'aria-describedby')
+            .should('contain', 'security-updates-setting-defaultStoreUrl-note');
+
+        cy.get(field('useForgeSettings')).uncheck({force: true});
+        cy.get(field('defaultStoreUrl')).should('not.be.disabled');
+        cy.get(`${field('defaultStoreUrl')}-note`).should('not.exist');
+    });
+
     it('saving from the form changes the settings and the banner', () => {
         cy.login();
         cy.visit(SETTINGS_PATH);

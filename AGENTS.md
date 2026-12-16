@@ -7,7 +7,7 @@ fix security issues, from the Jahia Store security feed. Admin UI at
 
 ## Key Facts
 
-- **groupId:artifactId**: `org.jahia.community:security-updates` | **version**: `1.0.0-SNAPSHOT`
+- **groupId:artifactId**: `org.jahia.community:security-updates` | **version**: `1.1.0-SNAPSHOT`
 - **Parent**: `org.jahia.modules:jahia-modules:8.2.3.7` (gives `Jahia-Required-Version: 8.2.3.7`), Java 11
   source level (no records, no pattern-matching `instanceof`), `jahia-module-type` system, no module signature
 - **Java package**: `org.jahia.community.securityupdates` (`model`, `matching`, `feed`, `service`, `graphql`)
@@ -46,7 +46,7 @@ fix security issues, from the Jahia Store security feed. Admin UI at
 | `service.ReportAssembler` | Builds one report: stores, last-good data per store, matching, status. Not thread-safe (one check at a time). `CHECK_DEADLINE` is 5 minutes from the start of the check (through `mustStop`): no new store starts after it, the store being read finishes within its own limits, and each store not reached gets `UNAVAILABLE` / `TIMEOUT` "Not checked: the check ran out of time" (plus the kept-data suffix), WARN `Security source {} not checked: the check ran out of time (5 minutes)`. Each store is isolated: a `Throwable` other than `OutOfMemoryError` and `ThreadDeath` gives that store `UNAVAILABLE` / `CHECK_FAILED` ("The check of this store failed unexpectedly; see the Jahia log", ERROR log `The check of the security source {} failed unexpectedly`), the other stores are still read and its last good data is kept |
 | `service.StoreTargets` | Store order (module manager or default, then extra feeds, Jahia Store first), max 20 targets. The default store is added only when no module manager store was read and `defaultStoreUrl` is not empty, so `useForgeSettings=false` + empty `defaultStoreUrl` reads only the extra feeds. A 404 store (`NOT_PUBLISHED`) next to a working feed keeps the report `PARTIAL` |
 | `service.JahiaInstalledComponentsProvider` (DS) | Started modules from `JahiaTemplateManagerService.getTemplatePackageRegistry().getRegisteredModules()` |
-| `service.BannerPolicy` / `service.BannerSettings` | Pure banner decision: distinct components, `dismissalKeys` (`<component>\|<advisory id>`); lenient settings: invalid severity -> HIGH, colours -> default pair, policy -> SESSION, each with one WARN |
+| `service.BannerPolicy` / `service.BannerSettings` | Pure banner decision: distinct components, `dismissalKeys` (`<component>\|<advisory id>`); lenient settings: invalid severity -> HIGH, colours -> default pair, policy -> NEVER (the default), each with one WARN |
 | `service.Settings` / `service.SettingsKeys` | Lenient reading of the properties (defaults, WARN once per change; a number outside the int range is clamped, for example `refreshIntervalHours 4294967297 is out of range (1 to 720): using 720`; a multi-valued property is joined with ", "); hidden `onDemandMinIntervalSeconds` is not in `SettingsKeys.ALL` |
 | `service.Colors`, `service.ContrastSuggestions` | WCAG contrast (7:1); suggestion by HSL lightness, same algorithm as `Settings/contrastSuggestions.js`, both pinned by `src/test/resources/contrast-suggestions.json` |
 | `service.SettingsValidator` | Strict validation of a full settings set (UI): per-field errors (`NOT_HTTPS`, `TOO_MANY`, ...), nothing written on error |
@@ -95,7 +95,7 @@ Error kinds and details: `model.StoreErrorKind`, `model.StoreErrorDetail`; the R
   `[data-sel-role="security-updates-banner-dismiss"]` (a cross: an inline SVG `aria-hidden`, named by `aria-label` and `title` from `banner.dismiss`; 44 by 44 pixels; inset outline on hover). Colours as CSS variables
   `--security-updates-banner-bg/-fg`.
   Placement (`bannerPosition`, `POSITIONS` in `securityBanner.js`; unknown = `TOP`): attributes `data-placement` (the setting), `data-layout` (`bar` or `box`), `data-position` (`top` or `bottom`). A bar (`TOP`, `BOTTOM`) is fixed across the window and covers nothing: `<html data-security-updates-banner-edge="top|bottom">` and the variable `--security-updates-banner-space` (its height, rounded up) give `<body>` a padding on that edge and shorten `.moonstone-layoutApp` (100vh in Moonstone; `<body>` is `overflow: hidden`) by as much; a top bar is the FIRST child of `<body>`, a bottom bar the last; a bar never moves and sets no scroll padding. A box (`TOP_RIGHT`, `BOTTOM_RIGHT`) is the LAST child of `<body>`, fixed in that corner. It moves to the other edge only when it would cover the focused element and that element is clear of the other edge, and it holds the new edge for 2 s (`FLIP_HOLD_MS`) for the same element (overlap check on focusin and again after a `requestAnimationFrame`, on scroll in capture mode and on resize, at
-  most once per frame). While a box shows, `<html>` gets a scroll-padding at that side, written only when the value changes. A change of `bannerPosition` removes the banner and draws it again. `z-index` 1250: above the Jahia layout and the Material UI drawers (1200), below its dialogs (1300), so a full-screen content editor covers the banner. At a width or height of at most 40rem it is a compact full-width strip on the edge, at most 40vh high, scrolling inside. The Hide button is created once and
+  most once per frame). While a box shows, `<html>` gets a scroll-padding at that side, written only when the value changes. A change of `bannerPosition` removes the banner and draws it again. `z-index` 1030: above the Jahia layout, below every Jahia overlay, including the full-screen content editor of jContent's advanced mode, which lowers its z-index to 1031 (`ContentEditorModal.scss`): above it, the banner hid the editor's Save button. While a Material UI modal is open, `ModalManager` sets `aria-hidden="true"` on every other child of `<body>`, the banner included, and the CSS then hides the banner (`visibility: hidden`), so no part of it stays visible next to the editor. At a width or height of at most 40rem it is a compact full-width strip on the edge, at most 40vh high, scrolling inside. The Hide button is created once and
   updated in place, so focus stays. The banner is announced only when the count or the dismissal keys change; the last
   announced state is in sessionStorage `security-updates-banner-announced`. After Hide, the polite status
   `#security-updates-banner-feedback` gives one text per policy. Focus goes to the last element outside the banner that had it, else to the element focused when the banner appeared, else it stays on body; Jahia's
@@ -129,7 +129,7 @@ Error kinds and details: `model.StoreErrorKind`, `model.StoreErrorDetail`; the R
   `Colors.java`), `contrastSuggestions.js`, `Settings.gql.js`. `canEdit=false` renders the values as text, in a `<dl>` per group, with no control.
 - The report and settings queries use the Apollo fetch policy `no-cache`: both write to `ROOT_QUERY.securityUpdates` and the app shell defines no merge for it.
 - Page extras: the `filteredEmpty` text announced when a filter leaves nothing.
-- Settings form: after a colour suggestion focus moves to the changed field and the confirmation shows next to the preview; editing a field clears its error and the status message; during a save the text inputs are read-only and the fieldset has `aria-busy`; a refused save lists links to the failing fields ("Settings to correct:"); the disabled hours field shows a note; the saved message depends on whether a check setting changed (`saved` or `savedNow` in `en.json`). The reset dialog has Cancel first (focused when it opens) then the danger button "Reset to defaults", and `aria-describedby` on its body.
+- Settings form: after a colour suggestion focus moves to the changed field and the confirmation shows next to the preview; editing a field clears its error and the status message; during a save the text inputs are read-only and the fieldset has `aria-busy`; a refused save lists links to the failing fields ("Settings to correct:"); the disabled hours field shows a note; the default store address is disabled with a note while `useForgeSettings` is on, unless the server refused it (then it stays editable, so the alert link can focus it, until the next successful save or reset: an edit clears the error, not this); the saved message depends on whether a check setting changed (`saved` or `savedNow` in `en.json`). The reset dialog has Cancel first (focused when it opens) then the danger button "Reset to defaults", and `aria-describedby` on its body.
 - Plurals use `Intl.PluralRules` with `.one/.other` keys, not i18next suffixes.
 - Locales: `src/main/resources/javascript/locales/{en,fr}.json` (same keys and placeholders, checked by a test).
   French says "bandeau" for the banner and "bulletin" for an advisory.
@@ -151,6 +151,13 @@ found on `PATH`, so put `./node` first. `./node` exists after the first Maven bu
 Corepack: Yarn Berry rewrites the v1 `yarn.lock`. The root `.yarnrc.yml` (`nodeLinker: node-modules`) is a Yarn Berry
 file that is still committed. `package.json` has no `packageManager` field. Yarn 1 ignores the file; it only
 matters if a Corepack Yarn runs in this directory.
+
+Release: the SBOM of the bundle (`javascript/apps/bom/`, `.well-known/sbom`, made by `@cyclonedx/webpack-plugin` in a
+production build) names the root component from `package.json`, and `release:prepare` changes only the pom. So the
+pull request that dates the changelog also sets the `package.json` version to the release version (`X.Y.Z`), and
+the first commit after the release sets it to the next SNAPSHOT (`yarn sync-pom`). The plugin's
+`rootComponentVersion` is not a way out: it is read only with `rootComponentAutodetect: false`, which drops the
+author, licence, purl and links of the root component.
 
 ## Tests
 

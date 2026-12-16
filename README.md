@@ -136,10 +136,10 @@ reaches 7:1 when a pair does not.
 
 | Policy | Hidden until | Stored in |
 |---|---|---|
-| `SESSION` (default) | the browser tab is closed | `sessionStorage` of the tab: a new tab shows the banner again |
+| `SESSION` | the browser tab is closed | `sessionStorage` of the tab: a new tab shows the banner again |
 | `HOURS` | `bannerDismissHours` hours have passed | `localStorage`, key `security-updates-banner-dismissed:<user token>` |
 | `UNTIL_CHANGE` | a new advisory or a new component is counted | `localStorage`, same key |
-| `NEVER` | (no dismiss button) | nothing |
+| `NEVER` (default) | (no dismiss button) | nothing |
 
 The identity of a dismissal is the set of `dismissalKeys`. Whatever the policy except `NEVER`, the banner
 comes back as soon as a key is not in the dismissed set: a new advisory, even for a component that was
@@ -492,7 +492,7 @@ changes survive restarts and redeployments.
 | `bannerIncludeOwnerReports` | `true` | `true`, `false` | Count owner-reported findings in the banner, not only Jahia advisories. |
 | `bannerBackgroundColor` | `#1B1B1B` | `#RRGGBB` | Banner background. |
 | `bannerTextColor` | `#FFFFFF` | `#RRGGBB` | Banner text (also link, button and focus ring). The pair needs a contrast of at least 7:1. |
-| `bannerDismissPolicy` | `SESSION` | `SESSION`, `HOURS`, `UNTIL_CHANGE`, `NEVER` | See [Banner](#banner). |
+| `bannerDismissPolicy` | `NEVER` | `SESSION`, `HOURS`, `UNTIL_CHANGE`, `NEVER` | See [Banner](#banner). |
 | `bannerDismissHours` | `24` | 1 to 720 | Hours a dismissal lasts with `HOURS`. |
 | `bannerPosition` | `TOP` | `TOP`, `BOTTOM`, `TOP_RIGHT`, `BOTTOM_RIGHT` | Where the banner appears. See [Banner](#banner). |
 | `emailEnabled` | `false` | `true`, `false` | Send the security email. See [Security email](#security-email). |
@@ -512,7 +512,7 @@ raw values: an unreadable value takes its default and the module still starts.
 - A property with several values (an array) is joined with ", ".
 - `extraFeedUrls` accepts commas or spaces. Beyond 10 URLs only the first 10 are used, with one WARN.
 - An empty or unknown `bannerMinimumSeverity` means `HIGH`, an empty or unknown `bannerDismissPolicy` means
-  `SESSION`, an empty or unknown `bannerPosition` means `TOP`, an empty or unknown `emailFrequency` means
+  `NEVER`, an empty or unknown `bannerPosition` means `TOP`, an empty or unknown `emailFrequency` means
   `WEEKLY`, an empty or unknown `emailMinimumSeverity` means `HIGH`, and an invalid colour or a pair below 7:1
   means the default pair. An unknown severity, policy or position and an invalid colour give a WARN. An empty
   severity, policy or position gives none. An empty colour gives a WARN.
@@ -528,6 +528,9 @@ The settings form (Settings section of the page, server administrators only) is 
 asks for confirmation, then writes the default values. For a user without `admin` the section is read-only: the values are shown as text, in one list per group,
 with no control. While a save runs, the text fields are read-only. Editing a field clears the status message.
 A refused save lists links to the fields to correct ("Settings to correct:").
+While "Use the stores configured at the environment level" (`useForgeSettings`) is on, the default store
+address cannot be edited: turn the option off to change it. Its value is still saved, and still read when no
+store is configured at the environment level. A default store address that the server refuses stays editable until the next successful save.
 A change to the checks (`enabled`, `refreshIntervalHours`, `useForgeSettings`, `defaultStoreUrl`,
 `extraFeedUrls`) restarts the schedule. The page then says "Settings saved. The next check runs in about one
 minute." when checks are on. Otherwise (for example a banner or email change) it says "Settings saved. They apply at

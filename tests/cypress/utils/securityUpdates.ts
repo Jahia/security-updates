@@ -170,7 +170,9 @@ export const FIXTURE_SETTINGS: Settings = {
 };
 
 /** The module defaults (META-INF/configurations/org.jahia.community.securityupdates.cfg), set by resetSettings. */
-export const DEFAULT_SETTINGS: Settings = {...FIXTURE_SETTINGS, useForgeSettings: true, defaultStoreUrl: JAHIA_STORE};
+export const DEFAULT_SETTINGS: Settings = {
+    ...FIXTURE_SETTINGS, useForgeSettings: true, defaultStoreUrl: JAHIA_STORE, bannerDismissPolicy: 'NEVER'
+};
 
 /** The sixteen settings only (no contrastRatio, canEdit or __typename). */
 export const settingsOf = (value: Partial<StoredSettings>): Settings => SETTINGS_KEYS.reduce(

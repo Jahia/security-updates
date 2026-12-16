@@ -4,6 +4,24 @@ All notable changes to this module are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the module follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-16
+
+It requires Jahia 8.2.3.7 or later, like 1.0.0.
+
+### Changed
+
+- Settings tab: the option "Use the stores of Manage modules" is now "Use the stores configured at the
+  environment level". While it is on, the default store address is disabled, with a note that says how to
+  change it. The value is still saved, and still read when no store is configured at the environment level.
+- The banner cannot be hidden by default: `bannerDismissPolicy` defaults to `NEVER` ("Cannot be hidden"), also
+  for an empty or unknown value. An existing `karaf/etc` configuration keeps its value.
+- The banner message starts with a warning icon (Moonstone's warning sign, in the banner text colour).
+
+### Fixed
+
+- The banner covered the Save button of the content editor in advanced mode (full screen), which jContent shows
+  under the other dialogs (z-index 1031). The banner now sits under it, and it is hidden while a dialog is open.
+
 ## [1.0.0] - 2026-11-18
 
 First release (1.0.0). It requires Jahia 8.2.3.7 or later.
@@ -78,4 +96,5 @@ First release (1.0.0). It requires Jahia 8.2.3.7 or later.
   limited, each request has a 60 s limit for the whole request, and `extraFeedUrls` is capped at 10.
 - The banner stores hashes of the user name and of the advisory keys, not the clear text. Production source maps are not referenced by the bundles and are not in the jar.
 
-[Unreleased]: https://github.com/Jahia/security-updates/commits/main
+[1.1.0]: https://github.com/Jahia/security-updates/compare/1_0_0...1_1_0
+[1.0.0]: https://github.com/Jahia/security-updates/releases/tag/1_0_0

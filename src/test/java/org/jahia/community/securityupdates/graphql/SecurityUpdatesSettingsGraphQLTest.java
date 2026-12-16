@@ -77,7 +77,7 @@ class SecurityUpdatesSettingsGraphQLTest {
         assertThat(settings.isBannerIncludeOwnerReports()).isTrue();
         assertThat(settings.getBannerBackgroundColor()).isEqualTo("#1B1B1B");
         assertThat(settings.getBannerTextColor()).isEqualTo("#FFFFFF");
-        assertThat(settings.getBannerDismissPolicy()).isEqualTo(DismissPolicy.SESSION);
+        assertThat(settings.getBannerDismissPolicy()).isEqualTo(DismissPolicy.NEVER);
         assertThat(settings.getBannerDismissHours()).isEqualTo(24);
         assertThat(settings.getBannerPosition()).isEqualTo(BannerPosition.TOP);
         assertThat(settings.getContrastRatio()).isBetween(17.2, 17.3);
@@ -209,7 +209,7 @@ class SecurityUpdatesSettingsGraphQLTest {
         ArgumentCaptor<Map<String, String>> written = ArgumentCaptor.forClass(Map.class);
         verify(store).save(written.capture(), any());
         assertThat(written.getValue()).isEqualTo(SettingsTestSupport.defaults().toValues());
-        assertThat(result.getSettings().getBannerDismissPolicy()).isEqualTo(DismissPolicy.SESSION);
+        assertThat(result.getSettings().getBannerDismissPolicy()).isEqualTo(DismissPolicy.NEVER);
         assertThat(written.getValue()).containsEntry("bannerPosition", "TOP");
         assertThat(result.getSettings().getBannerPosition()).isEqualTo(BannerPosition.TOP);
     }
