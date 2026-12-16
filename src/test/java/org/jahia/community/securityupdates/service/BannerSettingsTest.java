@@ -54,7 +54,7 @@ class BannerSettingsTest {
         assertThat(defaults.isIncludeOwnerReports()).isTrue();
         assertThat(defaults.getBackgroundColor()).isEqualTo("#1B1B1B");
         assertThat(defaults.getTextColor()).isEqualTo("#FFFFFF");
-        assertThat(defaults.getDismissPolicy()).isEqualTo(DismissPolicy.SESSION);
+        assertThat(defaults.getDismissPolicy()).isEqualTo(DismissPolicy.NEVER);
         assertThat(defaults.getDismissHours()).isEqualTo(24);
         assertThat(defaults.getPosition()).isEqualTo(BannerPosition.TOP);
     }
@@ -88,10 +88,10 @@ class BannerSettingsTest {
     }
 
     @Test
-    @DisplayName("an invalid dismiss policy falls back to SESSION with one warning")
+    @DisplayName("an invalid dismiss policy falls back to NEVER (the default) with one warning")
     void invalidDismissPolicy() {
         List<String> warnings = new ArrayList<>();
-        assertThat(BannerSettings.parseDismissPolicy("FOREVER", warnings::add)).isEqualTo(DismissPolicy.SESSION);
+        assertThat(BannerSettings.parseDismissPolicy("FOREVER", warnings::add)).isEqualTo(DismissPolicy.NEVER);
         assertThat(warnings).hasSize(1);
     }
 
@@ -171,7 +171,7 @@ class BannerSettingsTest {
         Settings bad = Settings.fromProperties(config("bannerBackgroundColor", "#888888", "bannerTextColor", "#777777",
                 "bannerDismissPolicy", "FOREVER"), warnings::add);
         assertThat(bad.getBanner().getBackgroundColor()).isEqualTo(BannerSettings.DEFAULT_BACKGROUND_COLOR);
-        assertThat(bad.getBanner().getDismissPolicy()).isEqualTo(DismissPolicy.SESSION);
+        assertThat(bad.getBanner().getDismissPolicy()).isEqualTo(DismissPolicy.NEVER);
         assertThat(warnings).hasSize(2);
     }
 
@@ -199,7 +199,7 @@ class BannerSettingsTest {
                 .containsEntry("refreshIntervalHours", "24")
                 .containsEntry("extraFeedUrls", "")
                 .containsEntry("bannerBackgroundColor", "#1B1B1B")
-                .containsEntry("bannerDismissPolicy", "SESSION")
+                .containsEntry("bannerDismissPolicy", "NEVER")
                 .containsEntry("bannerDismissHours", "24")
                 .containsEntry("bannerPosition", "TOP");
     }

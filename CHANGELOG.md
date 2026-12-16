@@ -11,6 +11,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Settings tab: the option "Use the stores of Manage modules" is now "Use the stores configured at the
   environment level". While it is on, the default store address is disabled, with a note that says how to
   change it. The value is still saved, and still read when no store is configured at the environment level.
+- The banner cannot be hidden by default: `bannerDismissPolicy` defaults to `NEVER` ("Cannot be hidden"), also
+  for an empty or unknown value. An existing `karaf/etc` configuration keeps its value.
+- The banner message starts with a warning icon (Moonstone's warning sign, in the banner text colour).
 
 ### Fixed
 

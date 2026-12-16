@@ -12,7 +12,7 @@ public final class BannerDecision {
     /** Default banner colours (17.2:1). */
     public static final String DEFAULT_BACKGROUND_COLOR = "#1B1B1B";
     public static final String DEFAULT_TEXT_COLOR = "#FFFFFF";
-    public static final DismissPolicy DEFAULT_DISMISS_POLICY = DismissPolicy.SESSION;
+    public static final DismissPolicy DEFAULT_DISMISS_POLICY = DismissPolicy.NEVER;
     public static final int DEFAULT_DISMISS_HOURS = 24;
     public static final BannerPosition DEFAULT_POSITION = BannerPosition.TOP;
     public static final Severity DEFAULT_MINIMUM_SEVERITY = Severity.HIGH;

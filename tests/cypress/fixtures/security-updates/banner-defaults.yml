@@ -1,4 +1,4 @@
-# Fixture store, banner with the default settings.
+# Fixture store, banner with the default settings, except bannerDismissPolicy=SESSION (the specs hide the banner).
 # Every key is set, so that this file alone gives a known state whatever ran before.
 - editConfiguration: "org.jahia.community.securityupdates"
   properties:

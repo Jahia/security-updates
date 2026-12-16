@@ -82,7 +82,8 @@ const CSS = `
 #${BANNER_ID}[data-layout="box"] { flex-wrap: nowrap; align-items: flex-start; }
 #${BANNER_ID}[aria-hidden="true"] { visibility: hidden; }
 #${BANNER_ID}[data-position="top"] { top: 1rem; bottom: auto; }
-#${BANNER_ID} p { margin: 0; flex: 1 1 auto; min-width: 0; }
+#${BANNER_ID} p { margin: 0; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0.5rem; }
+#${BANNER_ID} .security-updates-banner-icon { flex: none; width: 1.5rem; height: 1.5rem; }
 #${BANNER_ID} a, #${BANNER_ID} button { display: inline-flex; align-items: center; justify-content: center;
   min-height: 2.75rem; min-width: 2.75rem; box-sizing: border-box; }
 #${BANNER_ID} a { display: flex; justify-content: flex-start; color: var(--security-updates-banner-fg, ${DEFAULT_BANNER_TEXT});
@@ -99,7 +100,7 @@ const CSS = `
   justify-content: center; border-radius: 0; box-shadow: none; }
 #${BANNER_ID}[data-layout="bar"][data-position="top"] { top: 0; bottom: auto; }
 #${BANNER_ID}[data-layout="bar"][data-position="bottom"] { top: auto; bottom: 0; }
-#${BANNER_ID}[data-layout="bar"] p { flex: 0 1 80ch; max-width: 80ch; margin: 0 auto; }
+#${BANNER_ID}[data-layout="bar"] p { flex: 0 1 80ch; max-width: 80ch; margin: 0 auto; justify-content: center; }
 #${BANNER_ID}[data-layout="bar"] a { justify-content: center; text-align: center; }
 html[${SPACE_ATTRIBUTE}="top"] body { padding-top: var(${SPACE_VARIABLE}, 0px); }
 html[${SPACE_ATTRIBUTE}="bottom"] body { padding-bottom: var(${SPACE_VARIABLE}, 0px); }
@@ -427,7 +428,7 @@ const createElement = (t, position) => {
     const link = document.createElement('a');
     link.href = adminUrl(ROUTE_KEY);
     link.setAttribute('data-sel-role', 'security-updates-banner-link');
-    text.append(link);
+    text.append(warningIcon(), link);
     // The region is not live; this hidden status line announces the banner, after it is in the page, when what it
     // counts has changed.
     const live = document.createElement('span');
@@ -481,6 +482,23 @@ const hide = element => {
         feedbackTimer = null;
         feedback.textContent = hiddenText(t, dismissal, language);
     }, FEEDBACK_DELAY_MS);
+};
+
+// The warning sign of Moonstone (its Warning icon), before the message, in the text colour (so at least 7:1).
+// Decorative: the message says what it is about, so the icon is hidden from screen readers and never focused.
+const WARNING_PATH = 'M1 21H23L12 2L1 21ZM13 18H11V16H13V18ZM13 14H11V10H13V14Z';
+const warningIcon = () => {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.setAttribute('class', 'security-updates-banner-icon');
+    svg.setAttribute('data-sel-role', 'security-updates-banner-icon');
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', WARNING_PATH);
+    path.setAttribute('fill', 'currentColor');
+    svg.append(path);
+    return svg;
 };
 
 // The usual cross of a close button, decorative: the button is named by its aria-label.
@@ -640,7 +658,7 @@ export const showSecurityBanner = async ({
         const banner = await fetchBanner(fetchImpl);
         onFetched();
         const dismissal = banner && {
-            policy: banner.dismissPolicy || 'SESSION',
+            policy: banner.dismissPolicy || 'NEVER',
             hours: banner.dismissHours || 24,
             keys: storedKeysOf(banner),
             userKey: isToken(banner.userToken) ? banner.userToken : null,

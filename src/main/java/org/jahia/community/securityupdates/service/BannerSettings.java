@@ -87,7 +87,7 @@ public final class BannerSettings {
     }
 
     /**
-     * @return the policy, or {@link DismissPolicy#SESSION} (with one warning) when the value is not one
+     * @return the policy, or the default {@link #DEFAULT_DISMISS_POLICY} (with one warning) when the value is not one
      */
     static DismissPolicy parseDismissPolicy(String value, Consumer<String> warnings) {
         if (value == null || value.trim().isEmpty()) {
