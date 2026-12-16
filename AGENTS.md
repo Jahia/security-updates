@@ -7,7 +7,7 @@ fix security issues, from the Jahia Store security feed. Admin UI at
 
 ## Key Facts
 
-- **groupId:artifactId**: `org.jahia.community:security-updates` | **version**: `1.0.0-SNAPSHOT`
+- **groupId:artifactId**: `org.jahia.community:security-updates` | **version**: `1.1.0-SNAPSHOT`
 - **Parent**: `org.jahia.modules:jahia-modules:8.2.3.7` (gives `Jahia-Required-Version: 8.2.3.7`), Java 11
   source level (no records, no pattern-matching `instanceof`), `jahia-module-type` system, no module signature
 - **Java package**: `org.jahia.community.securityupdates` (`model`, `matching`, `feed`, `service`, `graphql`)
@@ -129,7 +129,7 @@ Error kinds and details: `model.StoreErrorKind`, `model.StoreErrorDetail`; the R
   `Colors.java`), `contrastSuggestions.js`, `Settings.gql.js`. `canEdit=false` renders the values as text, in a `<dl>` per group, with no control.
 - The report and settings queries use the Apollo fetch policy `no-cache`: both write to `ROOT_QUERY.securityUpdates` and the app shell defines no merge for it.
 - Page extras: the `filteredEmpty` text announced when a filter leaves nothing.
-- Settings form: after a colour suggestion focus moves to the changed field and the confirmation shows next to the preview; editing a field clears its error and the status message; during a save the text inputs are read-only and the fieldset has `aria-busy`; a refused save lists links to the failing fields ("Settings to correct:"); the disabled hours field shows a note; the default store address is disabled with a note while `useForgeSettings` is on, unless the server refused it (then it stays editable so the alert link can focus it); the saved message depends on whether a check setting changed (`saved` or `savedNow` in `en.json`). The reset dialog has Cancel first (focused when it opens) then the danger button "Reset to defaults", and `aria-describedby` on its body.
+- Settings form: after a colour suggestion focus moves to the changed field and the confirmation shows next to the preview; editing a field clears its error and the status message; during a save the text inputs are read-only and the fieldset has `aria-busy`; a refused save lists links to the failing fields ("Settings to correct:"); the disabled hours field shows a note; the default store address is disabled with a note while `useForgeSettings` is on, unless the server refused it (then it stays editable, so the alert link can focus it, until the next successful save or reset: an edit clears the error, not this); the saved message depends on whether a check setting changed (`saved` or `savedNow` in `en.json`). The reset dialog has Cancel first (focused when it opens) then the danger button "Reset to defaults", and `aria-describedby` on its body.
 - Plurals use `Intl.PluralRules` with `.one/.other` keys, not i18next suffixes.
 - Locales: `src/main/resources/javascript/locales/{en,fr}.json` (same keys and placeholders, checked by a test).
   French says "bandeau" for the banner and "bulletin" for an advisory.
@@ -151,6 +151,13 @@ found on `PATH`, so put `./node` first. `./node` exists after the first Maven bu
 Corepack: Yarn Berry rewrites the v1 `yarn.lock`. The root `.yarnrc.yml` (`nodeLinker: node-modules`) is a Yarn Berry
 file that is still committed. `package.json` has no `packageManager` field. Yarn 1 ignores the file; it only
 matters if a Corepack Yarn runs in this directory.
+
+Release: the SBOM of the bundle (`javascript/apps/bom/`, `.well-known/sbom`, made by `@cyclonedx/webpack-plugin` in a
+production build) names the root component from `package.json`, and `release:prepare` changes only the pom. So the
+pull request that dates the changelog also sets the `package.json` version to the release version (`X.Y.Z`), and
+the first commit after the release sets it to the next SNAPSHOT (`yarn sync-pom`). The plugin's
+`rootComponentVersion` is not a way out: it is read only with `rootComponentAutodetect: false`, which drops the
+author, licence, purl and links of the root component.
 
 ## Tests
 
