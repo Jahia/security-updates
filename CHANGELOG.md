@@ -4,7 +4,9 @@ All notable changes to this module are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the module follows
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-16
+
+It requires Jahia 8.2.3.7 or later, like 1.0.0.
 
 ### Changed
 
@@ -94,4 +96,5 @@ First release (1.0.0). It requires Jahia 8.2.3.7 or later.
   limited, each request has a 60 s limit for the whole request, and `extraFeedUrls` is capped at 10.
 - The banner stores hashes of the user name and of the advisory keys, not the clear text. Production source maps are not referenced by the bundles and are not in the jar.
 
-[Unreleased]: https://github.com/Jahia/security-updates/commits/main
+[1.1.0]: https://github.com/Jahia/security-updates/compare/1_0_0...1_1_0
+[1.0.0]: https://github.com/Jahia/security-updates/releases/tag/1_0_0
