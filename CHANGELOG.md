@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
 It requires Jahia 8.2.2.0 or later (1.1.0 required 8.2.3.7).
 
 ### Changed
@@ -114,6 +116,7 @@ First release (1.0.0). It requires Jahia 8.2.3.7 or later.
   limited, each request has a 60 s limit for the whole request, and `extraFeedUrls` is capped at 10.
 - The banner stores hashes of the user name and of the advisory keys, not the clear text. Production source maps are not referenced by the bundles and are not in the jar.
 
-[Unreleased]: https://github.com/Jahia/security-updates/compare/1_1_0...HEAD
+[Unreleased]: https://github.com/Jahia/security-updates/compare/1_2_0...HEAD
+[1.2.0]: https://github.com/Jahia/security-updates/compare/1_1_0...1_2_0
 [1.1.0]: https://github.com/Jahia/security-updates/compare/1_0_0...1_1_0
 [1.0.0]: https://github.com/Jahia/security-updates/releases/tag/1_0_0
