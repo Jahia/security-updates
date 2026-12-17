@@ -19,6 +19,8 @@ import {
  *  - schema-v2: a feed of schemaVersion 2 (NOT_UNDERSTOOD / SCHEMA_UNSUPPORTED);
  *  - flaky: the fixture store, or HTTP 500 while the switch of the fixture store (port 8081) says "fail";
  *  - introduced-version: an advisory of security-updates introduced in 50.0.0, and its twin without introducedVersion.
+ * Plus a store on an internal host that is not allowed (the Mailpit service): the outbound request screening, on in
+ * docker-compose.yml, refuses it before any connection (Jahia's own screening from 8.2.3.6, the module's before).
  * GraphQL first, then the page.
  */
 describe('Security updates: store errors', () => {
@@ -26,6 +28,8 @@ describe('Security updates: store errors', () => {
     const SCHEMA_V2_STORE = `${FIXTURE_STORE}/schema-v2`;
     const FLAKY_STORE = `${FIXTURE_STORE}/flaky`;
     const INTRODUCED_VERSION_STORE = `${FIXTURE_STORE}/introduced-version`;
+    /** An internal address (compose network) not in jahia.httpClient.allowedInternalHosts; it serves no https. */
+    const SCREENED_STORE = 'https://smtp-server';
     /** TEST-ONLY switch of the flaky store, reachable from the Cypress container only (tests/storefixture/switches.js). */
     const FLAKY_SWITCH = 'http://storefixture:8081/switch/flaky';
     const ERRORS_TITLE = '#security-updates-errors-title';
@@ -87,6 +91,18 @@ describe('Security updates: store errors', () => {
         cy.get('#security-updates-store-details-title').should('be.visible').and('have.text', 'Store details');
         cy.get(ERRORS_TITLE).should('not.exist');
         cy.get(FINDING_ROWS).should('not.exist');
+    });
+
+    it('a store on an internal host that is not allowed is refused by the outbound request screening', () => {
+        useStore(SCREENED_STORE);
+        checkUntil(report => errorsOfStore(report, SCREENED_STORE).length > 0,
+            'the report of a screened store').then(report => {
+            // CONNECTION here would mean that the request reached the host: not screened.
+            expect(causes(errorsOfStore(report, SCREENED_STORE)), 'refused, catalogue skipped')
+                .to.deep.equal(['UNAVAILABLE/SSRF_BLOCKED']);
+            expect(errorsOfStore(report, SCREENED_STORE)[0].message).to.contain('jahia.httpClient.allowedInternalHosts');
+            expect(report.status).to.equal('UNAVAILABLE');
+        });
     });
 
     it('a feed of an unknown schemaVersion is not understood: never OK, and nothing is read from it', () => {

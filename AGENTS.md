@@ -1,14 +1,14 @@
 # security-updates
 
-Jahia 8.2.3.7+ OSGi module that lists the installed components (Jahia core and modules) having updates that
+Jahia 8.2.2.0+ OSGi module that lists the installed components (Jahia core and modules) having updates that
 fix security issues, from the Jahia Store security feed. Admin UI at
 `/jahia/administration/securityUpdates` (Server settings > System components). User documentation is in
 `README.md`; this file holds the internals.
 
 ## Key Facts
 
-- **groupId:artifactId**: `org.jahia.community:security-updates` | **version**: `1.1.0-SNAPSHOT`
-- **Parent**: `org.jahia.modules:jahia-modules:8.2.3.7` (gives `Jahia-Required-Version: 8.2.3.7`), Java 11
+- **groupId:artifactId**: `org.jahia.community:security-updates` | **version**: `1.1.1-SNAPSHOT`
+- **Parent**: `org.jahia.modules:jahia-modules:8.2.2.0` (gives `Jahia-Required-Version: 8.2.2.0`), Java 11
   source level (no records, no pattern-matching `instanceof`), `jahia-module-type` system, no module signature
 - **Java package**: `org.jahia.community.securityupdates` (`model`, `matching`, `feed`, `service`, `graphql`)
 - **jahia-depends**: `serverSettings,graphql-dxm-provider`
@@ -20,9 +20,18 @@ fix security issues, from the Jahia Store security feed. Admin UI at
   constants in `graphql.Permissions`; there is no `src/main/import`.
 - **Config PID**: `org.jahia.community.securityupdates` (default file in
   `src/main/resources/META-INF/configurations/`, first line `# default configuration - won't be overridden`)
-- Outbound HTTP only through `HttpClientService.getHttpClient(url)`, the screened client (Jahia 8.2.3.7
-  `SsrfProtectionDnsResolver`, checked at connect time). Never use `getHttpClientForConfiguredTarget`: the URLs
-  can be set by GraphQL users.
+- Compiled against the Jahia 8.2.2.0 API, so a class or method added later fails the build (httpclient5/httpcore5
+  are 5.1.3 there: no `Timeout.of(Duration)`, no `DnsResolver.resolve(host, port)`). Code that needs a newer API
+  detects it at runtime by name, as `JahiaHttpFetcher.JAHIA_SCREENING_CLASS` and `StoreClient.JAHIA_SSRF_BLOCKED`.
+- Outbound HTTP: SSRF screening (`jahia.httpClient.blockInternalAddresses`, `false` when absent, and Jahia ships
+  it `false`). From Jahia 8.2.3.6 (`SsrfProtectionDnsResolver` present) always `HttpClientService.getHttpClient(url)`,
+  which screens at connect time. Before 8.2.3.6 with the screening off, the same. Before 8.2.3.6 with it on: a
+  direct route goes through the module's own client (`ScreenedDnsResolver`, rules in `InternalAddresses`, keys in
+  `ScreeningSettings`, refusal `OutboundRequestRefusedException`); a route through the JVM proxy goes through
+  Jahia's client after the module pre-resolves and screens the host (fail-open when it cannot resolve, unless
+  `blockUnresolvableProxiedTargets`). The proxy decision is the JVM `ProxySelector`, as in Jahia, which never
+  proxies loopback. Never use `getHttpClientForConfiguredTarget` (8.2.3.6+, unscreened): the URLs can be set by
+  GraphQL users.
 
 ## Architecture
 
@@ -34,7 +43,7 @@ fix security issues, from the Jahia Store security feed. Admin UI at
 | `feed.JsonNesting` | Cheap depth pre-scan (rejects nesting above 64 outside strings). A quote opens a string only at the start of the document or after `{ [ , : ; =`, whitespace ignored, so a quote inside an unquoted token cannot hide the depth. Both parsers also catch `StackOverflowError` as a backstop: `INVALID_JSON`, "The security feed is nested too deeply" / "The module list is nested too deeply" |
 | `feed.UntrustedText`, `feed.Json`, `feed.BoundedReader` | Text cleaning, typed JSON access, size and deadline bounded body reads |
 | `feed.StoreClient` | Reads feed + catalogue of one store, maps every failure to a `StoreError` with a `StoreErrorDetail` (404 = `NOT_PUBLISHED`, catalogue skipped then); the catalogue is also skipped after a transport failure of the feed (`TIMEOUT`, `CONNECTION`, `SSRF_BLOCKED`), with no catalogue error; `TOO_LARGE`, HTTP status and parse errors still read it; messages never echo remote text |
-| `feed.JahiaHttpFetcher` (DS, own `deactivate()` = `cancelAll()` + stop the watchdog) | GET through the screened client: 10 s connect, 30 s response, one 60 s limit for the whole request, enforced by the daemon watchdog thread `security-updates-http-deadline`; no redirects; size limits (feed 2 MB, catalogue 4 MB); an error or oversized body is not read further and the connection is closed; keeps the current request so it can be aborted. Timeout: detail `TIMEOUT`, message `Security feed: timed out (SocketTimeoutException)` (`Module list: ` for the catalogue) |
+| `feed.JahiaHttpFetcher` (DS, own `deactivate()` = `cancelAll()` + stop the watchdog + close its own client) | GET through the client chosen above (own client: pool of 2 per route, 20 in all, no cookies, no redirects, no retries, built on first use): 10 s connect, 30 s response, one 60 s limit for the whole request, enforced by the daemon watchdog thread `security-updates-http-deadline`; no redirects; size limits (feed 2 MB, catalogue 4 MB); an error or oversized body is not read further and the connection is closed; keeps the current request so it can be aborted. Timeout: detail `TIMEOUT`, message `Security feed: timed out (SocketTimeoutException)` (`Module list: ` for the catalogue) |
 | `feed.ModuleManagerForgeSettingsReader` (DS, `ForgeSettingsReader`) | Module manager stores: OSGi factory configs `org.jahia.modules.modulemanager.forge.configuration` (module manager >= 2.14), else `JcrForgeSettingsReader`; throws `ForgeSettingsException` when unreadable (no silent fallback) |
 | `feed.JcrForgeSettingsReader` (plain class) | `/settings/forgesSettings` `jnt:forgeServerSettings` nodes (module manager <= 2.12), system session |
 | `feed.StoreUrls` | Absolute https only, ASCII, host, no user info / query / fragment; `isPlainHttp` for the `NOT_HTTPS` detail; `isJahiaStore` |
@@ -186,6 +195,11 @@ Dependency-Track. The workflow grants no permission at workflow level (SonarQube
   email per period (`email-daily.yml`).
   Spec `08-securityUpdates-StoreErrors.cy.ts` covers the store error pages: the `storefixture` nginx has a
   test-only njs switch on port 8081 that changes the answer of the fixture store. Jahia is bound to 127.0.0.1 in the tests.
+  The compose turns the screening on (`jahia_cfg_jahia_httpClient_blockInternalAddresses=true`, with
+  `allowedInternalHosts=storefixture`), so every store request of the suite is screened; spec 08 checks that a store on
+  `smtp-server` (internal, not allowed) is `SSRF_BLOCKED`. To run the suite on another Jahia (for example the minimum
+  version) without touching `.env`, which `@jahia/cypress` sources again: a compose override file that sets `image:` of
+  the `jahia` and `storefixture-tls` services, and `COMPOSE_FILE=docker-compose.yml:<override> bash ci.startup.sh`.
   Run: build the jar (`ci.build.sh` first empties `tests/artifacts/` of jars, so only the new one is provisioned), create `tests/.env` from `tests/.env.example` (placeholders only, committed by the
   maintainer), then `cd tests && bash ci.build.sh && bash ci.startup.sh`. Never read or write a `.env` file
   with real values in an assistant session. `.env` stays in the Cypress image on purpose: `@jahia/cypress` builds with its own
@@ -214,9 +228,9 @@ Dependency-Track. The workflow grants no permission at workflow level (SonarQube
   `onDemandMinIntervalSeconds` is in `SecurityUpdatesConfig`, `Settings`, the `.cfg`, the metatype labels
   and the e2e fixtures; it is not in `SettingsKeys.ALL`.
 - Metatype `defaultStoreUrl` is `required=false`. The dismiss labels of the metatype are the same texts as the UI.
-- `HttpClientService` in Jahia core builds its pools with the default `Http1Config`: header size and count are not bounded, so the size limits cover bodies only. The module keeps the screened client on purpose (its own client would lose the SSRF screening and the proxy settings).
+- `HttpClientService` in Jahia core builds its pools with the default `Http1Config`: header size and count are not bounded, so the size limits cover bodies only. The module keeps Jahia's client whenever it can (proxy settings, and Jahia's screening from 8.2.3.6); its own client, used only before 8.2.3.6 with the screening on and no proxy, has the same default.
 - The security email goes only to the address of Jahia's mail service (never to an address from a setting). Before
   8.2.3.8 it is the legacy Server settings > Mail server "to"; from 8.2.3.8 and on 8.2.4 the mail-service module sends
-  it to its `default.recipient`. The module compiles against 8.2.3.7, where `MailService` is not deprecated yet.
+  it to its `default.recipient`. The module compiles against 8.2.2.0, where `MailService` is not deprecated yet; the legacy API is the same there.
 - Not done (known): `SecurityMatcher.toFinding` is long; no node id in the report; the report is not persisted;
   the `settings` query shows values after the lenient reading.
