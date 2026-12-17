@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
 It requires Jahia 8.2.2.0 or later (1.1.0 required 8.2.3.7).
 
 ### Changed
@@ -13,7 +15,9 @@ It requires Jahia 8.2.2.0 or later (1.1.0 required 8.2.3.7).
 - The module runs on Jahia 8.2.2.0 and later. On Jahia 8.2.2.0 to 8.2.3.5, which do not screen outbound requests,
   the module screens its store requests itself when `jahia.httpClient.blockInternalAddresses` is `true`, with
   the rules and the keys of Jahia's own screening (`allowedInternalHosts`, `blockUnresolvableProxiedTargets`).
-  From Jahia 8.2.3.6, Jahia's HTTP client does it, as before.
+  From Jahia 8.2.3.6, Jahia's HTTP client does it, as before. A store on the host of the JVM proxy that is reached
+  directly (a loopback proxy, or a proxy host in `http.nonProxyHosts`) is screened too, and a store host that the
+  server cannot resolve behind a proxy is logged at WARN.
 
 ### Fixed
 
@@ -112,6 +116,7 @@ First release (1.0.0). It requires Jahia 8.2.3.7 or later.
   limited, each request has a 60 s limit for the whole request, and `extraFeedUrls` is capped at 10.
 - The banner stores hashes of the user name and of the advisory keys, not the clear text. Production source maps are not referenced by the bundles and are not in the jar.
 
-[Unreleased]: https://github.com/Jahia/security-updates/compare/1_1_0...HEAD
+[Unreleased]: https://github.com/Jahia/security-updates/compare/1_2_0...HEAD
+[1.2.0]: https://github.com/Jahia/security-updates/compare/1_1_0...1_2_0
 [1.1.0]: https://github.com/Jahia/security-updates/compare/1_0_0...1_1_0
 [1.0.0]: https://github.com/Jahia/security-updates/releases/tag/1_0_0

@@ -227,8 +227,27 @@ public class JahiaHttpFetcher implements HttpFetcher {
         URI uri = toUri(url);
         if (proxied.test(uri)) {
             screenProxiedTarget(uri.getHost(), settings);
+        } else {
+            screenDirectProxyHost(uri.getHost(), settings);
         }
         return new Selected(screenedClient(), true);
+    }
+
+    /**
+     * The resolver of the module's client never screens the JVM proxy hosts, because the connection to the proxy
+     * resolves them. A store on one of those hosts that the request reaches directly (a loopback proxy is never
+     * proxied, nor a host of {@code http.nonProxyHosts}) would then go unscreened: it is screened here. The proxy host
+     * is the server owner's, so its address does not change between this check and the connection.
+     */
+    private void screenDirectProxyHost(String host, ScreeningSettings settings) throws IOException {
+        String bareHost = bare(host);
+        if (ScreenedDnsResolver.jvmProxyHosts().contains(InternalAddresses.canonicalize(bareHost))) {
+            ScreenedDnsResolver.screen(bareHost, hostResolver.resolve(bareHost), settings);
+        }
+    }
+
+    private static String bare(String host) {
+        return host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
     }
 
     private static URI toUri(String url) throws IOException {
@@ -267,7 +286,7 @@ public class JahiaHttpFetcher implements HttpFetcher {
      * {@code jahia.httpClient.blockUnresolvableProxiedTargets} is true.
      */
     private void screenProxiedTarget(String host, ScreeningSettings settings) throws OutboundRequestRefusedException {
-        String bareHost = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        String bareHost = bare(host);
         if (settings.getAllowedHosts().contains(InternalAddresses.canonicalize(bareHost))) {
             return;
         }
@@ -283,7 +302,10 @@ public class JahiaHttpFetcher implements HttpFetcher {
                 throw new OutboundRequestRefusedException("The host '" + bareHost
                         + "' cannot be resolved by this server to be screened", e);
             }
-            logger.debug("Security updates: the host '{}' cannot be resolved here; the proxy resolves it", bareHost);
+            // WARN, as Jahia does from 8.2.3.6: the screening of this store is left to the proxy
+            logger.warn("Security updates: the host '{}' cannot be resolved here to be screened; the proxy resolves it."
+                    + " Set '{}=true' in jahia.properties to refuse such hosts.", bareHost,
+                    ScreeningSettings.BLOCK_UNRESOLVABLE_PROXIED_TARGETS);
             return;
         }
         ScreenedDnsResolver.screen(bareHost, addresses, settings);
