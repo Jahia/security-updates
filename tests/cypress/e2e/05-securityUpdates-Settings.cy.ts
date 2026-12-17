@@ -338,15 +338,18 @@ describe('Security updates: settings', () => {
         cy.login();
         cy.visit(SETTINGS_PATH);
         cy.get(field('refreshIntervalHours')).should('have.value', '12');
+        // The Moonstone Modal (Jahia 8.2.3+) has role="dialog" and leaves the page when it closes; the native dialog of
+        // Jahia 8.2.2 (Moonstone 2.11 has no Modal) stays in the page, closed.
+        const OPEN_DIALOG = '[role="dialog"], dialog[open]';
         cy.contains('button', 'Reset to defaults').click();
-        cy.get('[role="dialog"]').should('be.visible')
+        cy.get(OPEN_DIALOG).should('be.visible')
             .and('contain', 'Reset every setting to its default value?')
             .within(() => cy.contains('button', 'Cancel').click());
-        cy.get('[role="dialog"]').should('not.exist');
+        cy.get(OPEN_DIALOG).should('not.exist');
         readSettings().then(settings => expect(settings.refreshIntervalHours, 'Cancel changes nothing').to.equal(12));
 
         cy.contains('button', 'Reset to defaults').click();
-        cy.get('[role="dialog"]').within(() => cy.contains('button', 'Reset to defaults').click());
+        cy.get(OPEN_DIALOG).within(() => cy.contains('button', 'Reset to defaults').click());
         cy.get(STATUS).should('contain', 'Default settings restored. The next check runs in about one minute.');
         cy.get(field('defaultStoreUrl')).should('have.value', 'https://store.jahia.com');
         cy.get(field('refreshIntervalHours')).should('have.value', '24');

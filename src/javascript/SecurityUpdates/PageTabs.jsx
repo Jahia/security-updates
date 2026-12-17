@@ -62,8 +62,9 @@ const targetIndex = (key, index) => {
 
 /**
  * The tab list (WAI-ARIA tabs pattern, automatic activation): only the selected tab is in the Tab order; the arrow
- * keys, Home and End select another tab and move the focus to it. Moonstone's Tab and TabItem give the tablist and tab
- * roles and aria-selected; the ids, aria-controls, tabIndex and keys are set here.
+ * keys, Home and End select another tab and move the focus to it. The roles and aria-selected are set here too:
+ * Moonstone 2.21 and later set them, Moonstone 2.11 (Jahia 8.2.2.0) does not. The ids, aria-controls, tabIndex and
+ * keys are set here.
  */
 export const PageTabs = ({selected, onSelect}) => {
     const {t} = useTranslation(NS);
@@ -79,11 +80,13 @@ export const PageTabs = ({selected, onSelect}) => {
     };
 
     return (
-        <Tab aria-label={t('page.tabs.label')} className={styles.tabs} data-testid="security-updates-tabs">
+        <Tab role="tablist" aria-label={t('page.tabs.label')} className={styles.tabs} data-testid="security-updates-tabs">
             {TABS.map((tab, index) => (
                 <TabItem
                     key={tab}
                     id={tabId(tab)}
+                    role="tab"
+                    aria-selected={tab === selected}
                     aria-controls={panelId(tab)}
                     className={styles.target}
                     label={t(`page.tabs.${tab}`)}
