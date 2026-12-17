@@ -22,9 +22,8 @@ final class InternalAddresses {
             Pattern.compile("(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     /** Hexadecimal groups, colons and an optional embedded dotted IPv4: parsed without any DNS lookup. */
     private static final Pattern IPV6_LITERAL = Pattern.compile("[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*");
-    /** Dot-separated decimal or 0x-hexadecimal parts only: a host that some resolvers read as an IPv4 address. */
-    private static final Pattern NUMERIC_HOST =
-            Pattern.compile("(0x[0-9a-f]*|[0-9]+)(\\.(0x[0-9a-f]*|[0-9]+))*\\.?", Pattern.CASE_INSENSITIVE);
+    /** No IPv4 address wrapped. */
+    private static final byte[] NONE = new byte[0];
 
     private InternalAddresses() {
     }
@@ -43,13 +42,11 @@ final class InternalAddresses {
                 // fc00::/7 unique-local, not covered by isSiteLocalAddress()
                 return true;
             }
-            if (bytes[0] == 0 && (bytes[1] & 0xff) == 0x64 && (bytes[2] & 0xff) == 0xff && (bytes[3] & 0xff) == 0x9b
-                    && bytes[4] == 0 && bytes[5] == 1) {
-                // 64:ff9b:1::/48, local-use NAT64 (RFC 8215): never public
+            if (isLocalUseNat64(bytes)) {
                 return true;
             }
             byte[] embedded = embeddedIPv4(bytes);
-            if (embedded != null) {
+            if (embedded.length == 4) {
                 return isInternalIPv4(embedded);
             }
         }
@@ -70,36 +67,58 @@ final class InternalAddresses {
     /**
      * The IPv4 address an IPv6 address wraps, as Guava's {@code InetAddresses} and Jahia read it: IPv4-compatible
      * ({@code ::a.b.c.d}, except {@code ::} and {@code ::1}), 6to4 ({@code 2002::/16}), Teredo ({@code 2001::/32},
-     * the client address inverted) and the NAT64 well-known prefix {@code 64:ff9b::/96}.
+     * the client address inverted) and the NAT64 well-known prefix {@code 64:ff9b::/96}; also IPv4-mapped
+     * ({@code ::ffff:a.b.c.d}, which Java usually turns into an Inet4Address, a native lookup may not) and
+     * IPv4-translated ({@code ::ffff:0:a.b.c.d}). An empty array when it wraps none.
      */
     private static byte[] embeddedIPv4(byte[] bytes) {
-        if (isZero(bytes, 0, 10) && (bytes[10] & 0xff) == 0xff && (bytes[11] & 0xff) == 0xff) {
-            // ::ffff:a.b.c.d, IPv4-mapped (Java usually turns it into an Inet4Address, a native lookup may not)
-            return Arrays.copyOfRange(bytes, 12, 16);
-        }
-        if (isZero(bytes, 0, 8) && (bytes[8] & 0xff) == 0xff && (bytes[9] & 0xff) == 0xff && bytes[10] == 0
-                && bytes[11] == 0) {
-            // ::ffff:0:a.b.c.d, IPv4-translated (SIIT)
-            return Arrays.copyOfRange(bytes, 12, 16);
-        }
-        if (isZero(bytes, 0, 12) && !(isZero(bytes, 12, 15) && (bytes[15] == 0 || bytes[15] == 1))) {
+        if (isMapped(bytes) || isTranslated(bytes) || isCompatible(bytes) || isWellKnownNat64(bytes)) {
             return Arrays.copyOfRange(bytes, 12, 16);
         }
         if (bytes[0] == 0x20 && bytes[1] == 0x02) {
+            // 6to4
             return Arrays.copyOfRange(bytes, 2, 6);
         }
         if (bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0 && bytes[3] == 0) {
+            // Teredo: the client address, inverted
             byte[] client = Arrays.copyOfRange(bytes, 12, 16);
             for (int i = 0; i < client.length; i++) {
                 client[i] = (byte) ~client[i];
             }
             return client;
         }
-        if (bytes[0] == 0 && (bytes[1] & 0xff) == 0x64 && (bytes[2] & 0xff) == 0xff && (bytes[3] & 0xff) == 0x9b
-                && isZero(bytes, 4, 12)) {
-            return Arrays.copyOfRange(bytes, 12, 16);
-        }
-        return null;
+        return NONE;
+    }
+
+    private static boolean isMapped(byte[] bytes) {
+        return isZero(bytes, 0, 10) && isFf(bytes, 10) && isFf(bytes, 11);
+    }
+
+    private static boolean isTranslated(byte[] bytes) {
+        return isZero(bytes, 0, 8) && isFf(bytes, 8) && isFf(bytes, 9) && isZero(bytes, 10, 12);
+    }
+
+    /** {@code ::a.b.c.d}, except {@code ::} and {@code ::1}. */
+    private static boolean isCompatible(byte[] bytes) {
+        return isZero(bytes, 0, 12) && !(isZero(bytes, 12, 15) && (bytes[15] == 0 || bytes[15] == 1));
+    }
+
+    private static boolean isNat64Prefix(byte[] bytes) {
+        return bytes[0] == 0 && (bytes[1] & 0xff) == 0x64 && isFf(bytes, 2) && (bytes[3] & 0xff) == 0x9b;
+    }
+
+    /** 64:ff9b::/96. */
+    private static boolean isWellKnownNat64(byte[] bytes) {
+        return isNat64Prefix(bytes) && isZero(bytes, 4, 12);
+    }
+
+    /** 64:ff9b:1::/48, local-use NAT64 (RFC 8215): never public. */
+    private static boolean isLocalUseNat64(byte[] bytes) {
+        return isNat64Prefix(bytes) && bytes[4] == 0 && bytes[5] == 1;
+    }
+
+    private static boolean isFf(byte[] bytes, int index) {
+        return (bytes[index] & 0xff) == 0xff;
     }
 
     private static boolean isZero(byte[] bytes, int from, int to) {
@@ -126,7 +145,27 @@ final class InternalAddresses {
      * check made here would not hold for the proxy.
      */
     static boolean isAmbiguousNumericHost(String host) {
-        return host != null && NUMERIC_HOST.matcher(host).matches() && !IPV4_LITERAL.matcher(host).matches();
+        if (host == null || IPV4_LITERAL.matcher(host).matches()) {
+            return false;
+        }
+        String name = host.endsWith(".") ? host.substring(0, host.length() - 1) : host;
+        if (name.isEmpty()) {
+            return false;
+        }
+        for (String part : name.split("\\.", -1)) {
+            if (!isNumericPart(part)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Decimal digits, or {@code 0x} and hexadecimal digits. */
+    private static boolean isNumericPart(String part) {
+        if (part.length() >= 2 && part.charAt(0) == '0' && (part.charAt(1) == 'x' || part.charAt(1) == 'X')) {
+            return part.substring(2).chars().allMatch(c -> Character.digit(c, 16) >= 0);
+        }
+        return !part.isEmpty() && part.chars().allMatch(c -> c >= '0' && c <= '9');
     }
 
     /**
