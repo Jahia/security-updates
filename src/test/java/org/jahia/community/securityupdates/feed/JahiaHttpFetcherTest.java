@@ -197,7 +197,9 @@ class JahiaHttpFetcherTest {
 
         verify(httpClientService).getHttpClient(base + "/ok");
         verify(httpClientService).getHttpClient(base + "/unavailable");
-        verify(httpClientService, org.mockito.Mockito.never()).getHttpClientForConfiguredTarget(anyString());
+        verify(httpClientService, org.mockito.Mockito.times(2)).getRequestConfigBuilder(any());
+        // nothing else: in particular not getHttpClientForConfiguredTarget (Jahia 8.2.3.6+), which is unscreened
+        org.mockito.Mockito.verifyNoMoreInteractions(httpClientService);
     }
 
     @Test

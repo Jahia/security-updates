@@ -1,8 +1,12 @@
 package org.jahia.community.securityupdates.feed;
 
+import org.apache.hc.client5.http.DnsResolver;
+import org.apache.hc.client5.http.SystemDefaultDnsResolver;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.util.Timeout;
@@ -10,10 +14,17 @@ import org.jahia.services.notification.HttpClientService;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Reference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.Proxy;
+import java.net.ProxySelector;
 import java.net.SocketTimeoutException;
+import java.net.URI;
+import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
@@ -24,14 +35,26 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * {@link HttpFetcher} over Jahia's {@link HttpClientService}, so that Jahia's proxy settings and its outbound
- * request screening ({@code SsrfProtectionDnsResolver}, Jahia 8.2.3.7 and later) apply. Every request goes through
- * the screened client of {@link HttpClientService#getHttpClient(String)}: its DNS resolver refuses internal
- * addresses when the connection is opened, which also covers DNS rebinding. This class never uses an unscreened
- * client ({@code getHttpClientForConfiguredTarget}): the URLs come from settings an {@code adminTemplates} user
- * can change. The status code is kept
+ * request screening apply. The URLs come from settings an {@code adminTemplates} user can change, so this class
+ * never uses an unscreened client ({@code getHttpClientForConfiguredTarget}).
+ *
+ * <p>Screening ({@code jahia.httpClient.blockInternalAddresses}, off unless set to true):
+ * <ul>
+ * <li>Jahia 8.2.3.6 and later screen in {@link HttpClientService#getHttpClient(String)} itself
+ * ({@code SsrfProtectionDnsResolver}): every request goes through that client.</li>
+ * <li>On an older Jahia, while the screening is off, the same: Jahia's client.</li>
+ * <li>On an older Jahia, with the screening on, a target reached directly goes through the module's own client,
+ * whose DNS resolver ({@link ScreenedDnsResolver}) refuses internal addresses when the connection is opened, which
+ * also covers DNS rebinding. A target reached through the JVM's HTTP proxy goes through Jahia's client, to keep
+ * the proxy, after the module resolved and screened it here, as Jahia's own screening does for a proxied route.</li>
+ * </ul>
+ *
+ * <p>The status code is kept
  * for every response, which {@code HttpClientService.executeGet} does not do. Redirects are not followed and
  * every request is bounded in time and size.
  *
@@ -49,9 +72,27 @@ public class JahiaHttpFetcher implements HttpFetcher {
     /** Bytes kept of the body of a response whose status is not 200. */
     static final int MAX_ERROR_BODY_BYTES = 4096;
     static final String DEADLINE_EXCEEDED = "Response read deadline exceeded";
+    /** Present from Jahia 8.2.3.6: Jahia then screens outbound requests itself. */
+    static final String JAHIA_SCREENING_CLASS = "org.jahia.services.notification.SsrfProtectionDnsResolver";
     private static final long WATCHDOG_KEEP_ALIVE_SECONDS = 30;
+    /** As Jahia's own pool: 2 connections per route. */
+    private static final int MAX_CONNECTIONS_PER_ROUTE = 2;
+    private static final int MAX_CONNECTIONS = 20;
+    private static final Logger logger = LoggerFactory.getLogger(JahiaHttpFetcher.class);
+
+    /** Resolves a host name to its addresses; a seam for the tests. */
+    interface HostResolver {
+        InetAddress[] resolve(String host) throws UnknownHostException;
+    }
 
     private final Timeouts timeouts;
+    private final boolean jahiaScreens;
+    private final Supplier<ScreeningSettings> screeningSettings;
+    private final HostResolver hostResolver;
+    private final Predicate<URI> proxied;
+    /** The module's own screened client, built on first use (older Jahia, screening on); closed on deactivation. */
+    private CloseableHttpClient screenedClient;
+    private boolean stopped;
     /** Requests in flight, aborted by {@link #cancelAll()}. */
     private final Set<HttpGet> inFlight = ConcurrentHashMap.newKeySet();
     /** Aborts each request at its read deadline; its daemon thread ends when no request is in flight. */
@@ -63,7 +104,21 @@ public class JahiaHttpFetcher implements HttpFetcher {
     }
 
     JahiaHttpFetcher(Timeouts timeouts) {
+        this(timeouts, isClassPresent(JAHIA_SCREENING_CLASS), ScreeningSettings::fromJahia, InetAddress::getAllByName,
+                JahiaHttpFetcher::isProxied);
+    }
+
+    /**
+     * @param proxied whether a URL goes through an HTTP proxy; the JVM's {@link ProxySelector} decides, as in Jahia's
+     *                client selection, and it never sends a loopback address to a proxy
+     */
+    JahiaHttpFetcher(Timeouts timeouts, boolean jahiaScreens, Supplier<ScreeningSettings> screeningSettings,
+            HostResolver hostResolver, Predicate<URI> proxied) {
         this.timeouts = timeouts;
+        this.jahiaScreens = jahiaScreens;
+        this.screeningSettings = screeningSettings;
+        this.hostResolver = hostResolver;
+        this.proxied = proxied;
         watchdog = new ScheduledThreadPoolExecutor(1, runnable -> {
             Thread thread = new Thread(runnable, "security-updates-http-deadline");
             thread.setDaemon(true);
@@ -86,11 +141,13 @@ public class JahiaHttpFetcher implements HttpFetcher {
         if (service == null) {
             throw new IOException("Jahia HTTP client service not available");
         }
-        CloseableHttpClient client = service.getHttpClient(url);
+        CloseableHttpClient client = selectClient(service, url);
         HttpGet request = new HttpGet(url);
-        RequestConfig config = connectTimeout(service.getRequestConfigBuilder(client), timeouts.connect)
-                .setConnectionRequestTimeout(Timeout.of(timeouts.connect))
-                .setResponseTimeout(Timeout.of(timeouts.response))
+        RequestConfig.Builder builder = client == screenedClient ? RequestConfig.custom()
+                : service.getRequestConfigBuilder(client);
+        RequestConfig config = connectTimeout(builder, timeouts.connect)
+                .setConnectionRequestTimeout(Timeout.ofMilliseconds(timeouts.connect.toMillis()))
+                .setResponseTimeout(Timeout.ofMilliseconds(timeouts.response.toMillis()))
                 .setRedirectsEnabled(false)
                 .build();
         request.setConfig(config);
@@ -133,13 +190,123 @@ public class JahiaHttpFetcher implements HttpFetcher {
     }
 
     /**
+     * The client for one URL, by the table of the class comment. Throws {@link OutboundRequestRefusedException} when
+     * the module's screening refuses a proxied target.
+     */
+    private CloseableHttpClient selectClient(HttpClientService service, String url) throws IOException {
+        if (jahiaScreens) {
+            return service.getHttpClient(url);
+        }
+        ScreeningSettings settings = screeningSettings.get();
+        if (!settings.isBlocking()) {
+            return service.getHttpClient(url);
+        }
+        URI uri = toUri(url);
+        if (proxied.test(uri)) {
+            screenProxiedTarget(uri.getHost(), settings);
+            return service.getHttpClient(url);
+        }
+        return screenedClient();
+    }
+
+    private static URI toUri(String url) throws IOException {
+        try {
+            URI uri = new URI(url);
+            if (uri.getHost() == null) {
+                throw new IOException("No host in the URL");
+            }
+            return uri;
+        } catch (java.net.URISyntaxException e) {
+            throw new IOException("Invalid URL", e);
+        }
+    }
+
+    /** Whether the JVM's proxy settings send this URL through an HTTP proxy, as Jahia's client selection reads them. */
+    static boolean isProxied(URI uri) {
+        ProxySelector selector = ProxySelector.getDefault();
+        if (selector == null) {
+            return false;
+        }
+        for (Proxy proxy : selector.select(uri)) {
+            if (proxy.type() == Proxy.Type.HTTP) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The proxy resolves the target, so this server cannot screen the connection itself: it resolves the name here
+     * and screens that answer, best effort. A name this server cannot resolve is left to the proxy, unless
+     * {@code jahia.httpClient.blockUnresolvableProxiedTargets} is true.
+     */
+    private void screenProxiedTarget(String host, ScreeningSettings settings) throws OutboundRequestRefusedException {
+        String bareHost = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        if (settings.getAllowedHosts().contains(InternalAddresses.canonicalize(bareHost))) {
+            return;
+        }
+        InetAddress[] addresses;
+        try {
+            addresses = hostResolver.resolve(bareHost);
+        } catch (UnknownHostException e) {
+            if (settings.isBlockingUnresolvableProxiedTargets()) {
+                throw new OutboundRequestRefusedException("The host '" + bareHost
+                        + "' cannot be resolved by this server to be screened", e);
+            }
+            logger.debug("Security updates: the host '{}' cannot be resolved here; the proxy resolves it", bareHost);
+            return;
+        }
+        ScreenedDnsResolver.screen(bareHost, addresses, settings);
+    }
+
+    private synchronized CloseableHttpClient screenedClient() throws IOException {
+        if (stopped) {
+            throw new IOException("The HTTP fetcher is stopped");
+        }
+        if (screenedClient == null) {
+            DnsResolver dns = new ScreenedDnsResolver(new DnsResolver() {
+                @Override
+                public InetAddress[] resolve(String host) throws UnknownHostException {
+                    return hostResolver.resolve(host);
+                }
+
+                @Override
+                public String resolveCanonicalHostname(String host) throws UnknownHostException {
+                    return SystemDefaultDnsResolver.INSTANCE.resolveCanonicalHostname(host);
+                }
+            }, screeningSettings);
+            screenedClient = HttpClients.custom()
+                    .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
+                            .setDnsResolver(dns)
+                            .setMaxConnPerRoute(MAX_CONNECTIONS_PER_ROUTE)
+                            .setMaxConnTotal(MAX_CONNECTIONS)
+                            .build())
+                    .disableCookieManagement()
+                    .disableRedirectHandling()
+                    .disableAutomaticRetries()
+                    .build();
+        }
+        return screenedClient;
+    }
+
+    /** Whether a class can be loaded from the Jahia API, without initialising it. */
+    static boolean isClassPresent(String className) {
+        try {
+            Class.forName(className, false, HttpClientService.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError e) {
+            return false;
+        }
+    }
+
+    /**
      * Jahia owns and shares the HTTP client, so its connection manager cannot be given a per-request connect
      * timeout; the request-level setting, deprecated in HttpClient 5.2 in favour of the connection manager, is the
      * only way to bound the connection of one request.
      */
     @SuppressWarnings({"deprecation", "java:S1874"})
     private static RequestConfig.Builder connectTimeout(RequestConfig.Builder builder, Duration connect) {
-        return builder.setConnectTimeout(Timeout.of(connect));
+        return builder.setConnectTimeout(Timeout.ofMilliseconds(connect.toMillis()));
     }
 
     /**
@@ -189,6 +356,19 @@ public class JahiaHttpFetcher implements HttpFetcher {
     void deactivate() {
         cancelAll();
         watchdog.shutdownNow();
+        CloseableHttpClient client;
+        synchronized (this) {
+            stopped = true;
+            client = screenedClient;
+            screenedClient = null;
+        }
+        if (client != null) {
+            try {
+                client.close();
+            } catch (IOException e) {
+                logger.debug("Security updates: could not close the HTTP client", e);
+            }
+        }
     }
 
     /** Time bounds of one request. */

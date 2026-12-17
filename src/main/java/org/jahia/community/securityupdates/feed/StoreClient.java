@@ -5,7 +5,6 @@ import org.jahia.community.securityupdates.model.SecurityFeed;
 import org.jahia.community.securityupdates.model.StoreError;
 import org.jahia.community.securityupdates.model.StoreErrorDetail;
 import org.jahia.community.securityupdates.model.StoreErrorKind;
-import org.jahia.services.notification.SsrfProtectionDnsResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +25,9 @@ import java.util.Optional;
  * module's own words and status codes: they never repeat text received from a store, and never credentials.
  */
 public final class StoreClient {
+
+    private static final String JAHIA_SSRF_BLOCKED =
+            "org.jahia.services.notification.SsrfProtectionDnsResolver$SsrfBlockedException";
 
     /** Path of the security feed below a store base URL. */
     public static final String SECURITY_FEED_PATH = "/contents/modules-repository.securityUpdates.json";
@@ -224,9 +226,23 @@ public final class StoreClient {
         return new StoreError(base, kind, StoreErrorDetail.CONNECTION, prefix + "connection failed" + type);
     }
 
+    /**
+     * A refusal of the outbound request screening: the module's own (Jahia before 8.2.3.6), or Jahia's
+     * {@code SsrfProtectionDnsResolver.SsrfBlockedException} (8.2.3.6 and later), recognised by its class name so that
+     * the module still loads on a Jahia without it.
+     */
     private static boolean isSsrfBlocked(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
-            if (t instanceof SsrfProtectionDnsResolver.SsrfBlockedException) {
+            if (t instanceof OutboundRequestRefusedException || isJahiaSsrfRefusal(t.getClass())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isJahiaSsrfRefusal(Class<?> type) {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            if (JAHIA_SSRF_BLOCKED.equals(c.getName())) {
                 return true;
             }
         }
