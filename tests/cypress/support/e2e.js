@@ -22,10 +22,13 @@ import {jsErrorsLogger} from '@jahia/cypress';
 
 // Enable and attach JS Errors Logger
 jsErrorsLogger.enable();
-// Define allowed JS warnings to ignore them in the logs
+// Define allowed JS warnings to ignore them in the logs. The fragment ones come from Jahia's own UI (jContent 3.2 of
+// Jahia 8.2.2.0 defines these fragments twice); a duplicate fragment of this module is still reported.
 jsErrorsLogger.setAllowedJsWarnings([
     'Unsatisfied version',
-    'No satisfying version'
+    'No satisfying version',
+    ...['SiteInfo', 'VisibleInContentTree', 'MixinTypes', 'AggregatedPublicationInfo']
+        .map(name => `fragment with name ${name} already exists`)
 ]);
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
