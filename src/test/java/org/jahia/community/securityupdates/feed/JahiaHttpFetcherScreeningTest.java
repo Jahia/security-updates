@@ -183,6 +183,46 @@ class JahiaHttpFetcherScreeningTest {
     }
 
     @Test
+    @DisplayName("older Jahia, screening on: a store on the proxy host, reached directly (a loopback proxy is never "
+            + "proxied), is screened: the exemption covers the connection to the proxy only (SECUPD-SEC-003)")
+    void proxyHostReachedDirectlyIsScreened() {
+        blocking();
+        String saved = System.getProperty("http.proxyHost");
+        try {
+            System.setProperty("http.proxyHost", "127.0.0.1");
+            JahiaHttpFetcher f = fetcher(false);
+
+            assertThatThrownBy(() -> get(f)).isInstanceOf(OutboundRequestRefusedException.class);
+            verify(httpClientService, never()).getHttpClient(anyString());
+        } finally {
+            if (saved == null) {
+                System.clearProperty("http.proxyHost");
+            } else {
+                System.setProperty("http.proxyHost", saved);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("older Jahia, screening on: a store on the proxy host, reached directly, stays reachable when allowed")
+    void proxyHostReachedDirectlyAllowed() throws IOException {
+        blocking();
+        properties.put("jahia.httpClient.allowedInternalHosts", "127.0.0.1");
+        String saved = System.getProperty("http.proxyHost");
+        try {
+            System.setProperty("http.proxyHost", "127.0.0.1");
+
+            assertThat(get(fetcher(false)).getBody()).isEqualTo(BODY);
+        } finally {
+            if (saved == null) {
+                System.clearProperty("http.proxyHost");
+            } else {
+                System.setProperty("http.proxyHost", saved);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("behind a proxy, a numeric host that the proxy may read otherwise than Java (0177.0.0.1) is refused")
     void ambiguousNumericProxiedTarget() {
         blocking();

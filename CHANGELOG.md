@@ -13,7 +13,9 @@ It requires Jahia 8.2.2.0 or later (1.1.0 required 8.2.3.7).
 - The module runs on Jahia 8.2.2.0 and later. On Jahia 8.2.2.0 to 8.2.3.5, which do not screen outbound requests,
   the module screens its store requests itself when `jahia.httpClient.blockInternalAddresses` is `true`, with
   the rules and the keys of Jahia's own screening (`allowedInternalHosts`, `blockUnresolvableProxiedTargets`).
-  From Jahia 8.2.3.6, Jahia's HTTP client does it, as before.
+  From Jahia 8.2.3.6, Jahia's HTTP client does it, as before. A store on the host of the JVM proxy that is reached
+  directly (a loopback proxy, or a proxy host in `http.nonProxyHosts`) is screened too, and a store host that the
+  server cannot resolve behind a proxy is logged at WARN.
 
 ### Fixed
 

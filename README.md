@@ -23,9 +23,9 @@ CVEs).
 | To see the page, the banner and the report | The `adminTemplates` permission (the permission that gives access to module management) |
 | To change the settings | The `admin` permission, held by the server administrators. A user with only `adminTemplates` (for example the web designer role) sees the settings read-only. |
 
-The module screens its store requests against internal addresses on every supported version, with the same
-`jahia.properties` keys: Jahia 8.2.3.6 and later do it in their HTTP client, and on earlier versions the module
-does it itself (see [Security](#security)). Versions 1.0 and 1.1 of the module required Jahia 8.2.3.7.
+When `jahia.httpClient.blockInternalAddresses` is `true` in `jahia.properties`, the module screens its store
+requests against internal addresses on every supported version: Jahia 8.2.3.6 and later do it in their HTTP client,
+and on earlier versions the module does it itself (see [Security](#security)). Jahia ships this switch off. Versions 1.0 and 1.1 of the module required Jahia 8.2.3.7.
 
 ## Installation
 
@@ -642,23 +642,27 @@ Notes:
 - **Audit log.** Every settings change is logged at INFO by `org.jahia.community.securityupdates.service.SettingsStore`:
   `Security updates settings saved by <user>: <key>: <old> -> <new>; ...`. Store credentials are not settings of
   this module and never appear in it.
-- **HTTP.** All requests go through Jahia's `HttpClientService` (Jahia proxy settings apply) with a 10 s
+- **HTTP.** Requests go through Jahia's `HttpClientService` (Jahia proxy settings apply), except on Jahia 8.2.2.0
+  to 8.2.3.5 with the screening on, where the module uses an HTTP client of its own (see the next item). Both have a 10 s
   connect timeout, a 30 s read timeout, a 60 s deadline for the whole request (a watchdog thread cancels it),
   no redirects, and size limits (2 MB for
   the feed, 4 MB for the catalogue, at most 4 KB read of an error body). The whole check has 5 minutes.
 - **Outbound request screening (SSRF).** When `jahia.httpClient.blockInternalAddresses` is `true`, a store
   request to an internal address (loopback, private networks, link-local and cloud metadata, shared address
-  space, IPv6 unique-local, and IPv6 forms that wrap one of them) is refused. The check runs when the connection
-  opens, so a host name that resolves to an internal address later (DNS rebinding) is refused too. The report
+  space, IPv6 unique-local, and IPv6 forms that wrap one of them) is refused. Without a proxy, the check runs when
+  the connection opens, so a host name that resolves to an internal address later (DNS rebinding) is refused too.
+  Behind a proxy, the proxy resolves the host itself: the Jahia server screens its own answer before the request,
+  and cannot see the address that the proxy connects to. Restrict the destinations at the proxy too. The report
   then shows the store as unavailable with the detail `SSRF_BLOCKED`. **Jahia ships it off** (its
   `jahia.properties` sets `false`, and the module reads a missing key as `false`): turn it on to use it.
   - Jahia 8.2.3.6 and later screen in their HTTP client, which the module uses.
   - On Jahia 8.2.2.0 to 8.2.3.5, the module screens its own requests with the same rules and the same keys,
     through an HTTP client of its own whose DNS resolver refuses internal addresses. That client follows the JVM
     proxy settings as Jahia's does (`http(s).proxyHost`, `proxyPort`, `proxyUser`, `proxyPassword`,
-    `http.nonProxyHosts`). The proxy itself is never screened. Behind a proxy, the module first resolves the
+    `http.nonProxyHosts`). The connection to the proxy is never screened, but a store on the proxy host that is
+    reached directly (a loopback proxy, or a proxy host in `http.nonProxyHosts`) is. Behind a proxy, the module first resolves the
     store host and screens its addresses, and refuses a numeric host that a proxy may read as another address
-    (such as `0177.0.0.1`). It also treats IPv4-mapped and IPv4-translated IPv6 forms, and the local-use NAT64
+    (such as `0177.0.0.1`). A store host that the server cannot resolve is logged at WARN. It also treats IPv4-mapped and IPv4-translated IPv6 forms, and the local-use NAT64
     prefix `64:ff9b:1::/48`, as internal. A refusal is logged at WARN:
     `Security updates: refused a request to the host ...`.
 
@@ -698,7 +702,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
   `HttpClientService` builds its pools with the default `Http1Config`, which has no limit on the length or the
   number of response headers. A hostile store could stream headers until the heap runs out. This is reported
   to Jahia. The module keeps Jahia's shared client on purpose, for the proxy settings and, from 8.2.3.6, the
-  screening. Its own client (Jahia before 8.2.3.6, screening on, no proxy) has the same default header limits.
+  screening. Its own client (Jahia before 8.2.3.6, screening on) has the same default header limits.
   Configure only stores that you trust.
 - **A third-party store can publish any advisory id.** The page shows `(from <store host>)` for an advisory that
   does not come from `store.jahia.com`. The official store wins for an id found in several feeds.

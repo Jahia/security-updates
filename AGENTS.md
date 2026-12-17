@@ -32,7 +32,9 @@ fix security issues, from the Jahia Store security feed. Admin UI at
   never matches on Java 14+ and then returns its direct client, unscreened and without the proxy. The own client has
   `SystemDefaultRoutePlanner(ProxySelector.getDefault())`, the proxy credentials of `http(s).proxyUser/proxyPassword`,
   the proxy hosts exempt from the resolver (`ScreenedDnsResolver.jvmProxyHosts`), idle connections closed after 30 s.
-  Behind a proxy the target is pre-resolved and screened (fail-open when it cannot resolve, unless
+  A direct request to a proxy host (loopback proxy, `nonProxyHosts`) is screened in `selectClient` (`screenDirectProxyHost`,
+  SECUPD-SEC-003), since the resolver cannot tell it from the connection to the proxy.
+  Behind a proxy the target is pre-resolved and screened (fail-open with a WARN when it cannot resolve, unless
   `blockUnresolvableProxiedTargets`), and a numeric host other than a plain dotted quad is refused
   (`InternalAddresses.isAmbiguousNumericHost`). The default `ProxySelector` never proxies loopback
   (`http.nonProxyHosts`). Never use `getHttpClientForConfiguredTarget` (8.2.3.6+, unscreened): the URLs can be set by
@@ -233,7 +235,7 @@ Dependency-Track. The workflow grants no permission at workflow level (SonarQube
   `onDemandMinIntervalSeconds` is in `SecurityUpdatesConfig`, `Settings`, the `.cfg`, the metatype labels
   and the e2e fixtures; it is not in `SettingsKeys.ALL`.
 - Metatype `defaultStoreUrl` is `required=false`. The dismiss labels of the metatype are the same texts as the UI.
-- `HttpClientService` in Jahia core builds its pools with the default `Http1Config`: header size and count are not bounded, so the size limits cover bodies only. The module keeps Jahia's client whenever it can (proxy settings, and Jahia's screening from 8.2.3.6); its own client, used only before 8.2.3.6 with the screening on and no proxy, has the same default.
+- `HttpClientService` in Jahia core builds its pools with the default `Http1Config`: header size and count are not bounded, so the size limits cover bodies only. The module keeps Jahia's client whenever it can (proxy settings, and Jahia's screening from 8.2.3.6); its own client, used only before 8.2.3.6 with the screening on, has the same default.
 - The security email goes only to the address of Jahia's mail service (never to an address from a setting). Before
   8.2.3.8 it is the legacy Server settings > Mail server "to"; from 8.2.3.8 and on 8.2.4 the mail-service module sends
   it to its `default.recipient`. The module compiles against 8.2.2.0, where `MailService` is not deprecated yet; the legacy API is the same there.
