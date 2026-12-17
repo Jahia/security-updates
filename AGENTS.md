@@ -7,7 +7,7 @@ fix security issues, from the Jahia Store security feed. Admin UI at
 
 ## Key Facts
 
-- **groupId:artifactId**: `org.jahia.community:security-updates` | **version**: `1.1.1-SNAPSHOT`
+- **groupId:artifactId**: `org.jahia.community:security-updates` | **version**: `1.2.1-SNAPSHOT`
 - **Parent**: `org.jahia.modules:jahia-modules:8.2.2.0` (gives `Jahia-Required-Version: 8.2.2.0`), Java 11
   source level (no records, no pattern-matching `instanceof`), `jahia-module-type` system, no module signature
 - **Java package**: `org.jahia.community.securityupdates` (`model`, `matching`, `feed`, `service`, `graphql`)
