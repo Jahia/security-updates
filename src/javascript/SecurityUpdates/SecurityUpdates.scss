@@ -266,6 +266,25 @@ $focus-color: var(--color-accent_dark_contrast, #004781);
   border-bottom: 1px solid var(--color-gray_light40, #d1d1d1);
 }
 
+// Tab colours for WCAG 2.2 AAA (1.4.6, 7:1). Moonstone 2.11 (Jahia 8.2.2.0) writes the tabs in #7a7f88 and the
+// selected one in #00a0e3 (4:1 and 2.9:1 on white). Repeated classes win over Moonstone's four-class selectors.
+.tabs.tabs [class~='moonstone-tab-item'][class~='moonstone-tab-item'] {
+  color: #293136; // 13.2:1 on white
+
+  > * {
+    color: inherit;
+  }
+
+  &:hover,
+  &[class~='moonstone-selected'] {
+    color: #00457c; // 9.8:1 on white
+  }
+
+  &[class~='moonstone-selected']::after {
+    background-color: #00457c;
+  }
+}
+
 .panel {
   display: flex;
   flex-direction: column;

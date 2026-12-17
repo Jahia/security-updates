@@ -34,12 +34,15 @@ describe.each(STYLESHEETS)('%s', file => {
 
     test('overrides the accent and danger buttons in every state, and the hover and active states of the others', () => {
         const selectors = buttonRules.map(rule => rule.selector).join('\n');
-        ['[data-variant=default][data-color=accent]', '[data-variant=default][data-color=danger]', '[data-variant=outlined]', '[data-variant=ghost]']
+        // Each rule matches the data attributes of Moonstone 2.21+ and the classes of Moonstone 2.11 (Jahia 8.2.2.0).
+        const variant = name => `:is([data-variant=${name}], [class~=moonstone-variant_${name}])`;
+        const color = name => `:is([data-color=${name}], [class~=moonstone-color_${name}])`;
+        [variant('default') + color('accent'), variant('default') + color('danger'), variant('outlined'), variant('ghost')]
             .forEach(kind => {
                 expect(selectors).toContain(kind);
                 ['hover', 'active'].forEach(state => expect(selectors).toMatch(new RegExp(`${escapeRegExp(kind)}[^\\n]*:${state}`)));
             });
-        expect(selectors).toMatch(/\[data-color=accent\]:focus-visible/);
+        expect(selectors).toContain(`${color('accent')}:focus-visible`);
     });
 
     test('every text colour reaches 7:1 against its background (or the white page)', () => {

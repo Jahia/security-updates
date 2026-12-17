@@ -25,7 +25,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -258,7 +257,7 @@ class StoreClientTest {
     @Test
     @DisplayName("a request refused by Jahia's outbound screening is reported as such")
     void ssrfBlocked() throws IOException {
-        SsrfProtectionDnsResolver.SsrfBlockedException blocked = mock(SsrfProtectionDnsResolver.SsrfBlockedException.class);
+        SsrfProtectionDnsResolver.SsrfBlockedException blocked = new SsrfProtectionDnsResolver.SsrfBlockedException("x");
         when(fetcher.get(eq(FEED_URL), anyMap(), anyInt())).thenThrow(blocked);
 
         StoreFetchResult result = client.fetch(StoreTarget.store(BASE, null, null));
@@ -271,9 +270,34 @@ class StoreClientTest {
     }
 
     @Test
+    @DisplayName("a request refused by the module's own screening (Jahia before 8.2.3.6) is reported the same way")
+    void moduleScreeningBlocked() throws IOException {
+        when(fetcher.get(eq(FEED_URL), anyMap(), anyInt()))
+                .thenThrow(new IOException("connect", new OutboundRequestRefusedException("detail-from-the-resolver")));
+
+        StoreFetchResult result = client.fetch(StoreTarget.store(BASE, null, null));
+
+        assertThat(result.getErrors()).singleElement().satisfies(e -> {
+            assertThat(e.getDetail()).isEqualTo(StoreErrorDetail.SSRF_BLOCKED);
+            assertThat(e.getMessage()).contains("allowedInternalHosts").doesNotContain("detail-from-the-resolver");
+        });
+    }
+
+    @Test
+    @DisplayName("a subclass of Jahia's screening exception is recognised by its class name")
+    void ssrfBlockedSubclass() throws IOException {
+        when(fetcher.get(eq(FEED_URL), anyMap(), anyInt()))
+                .thenThrow(new SsrfProtectionDnsResolver.SsrfBlockedException("x") { });
+
+        StoreFetchResult result = client.fetch(StoreTarget.store(BASE, null, null));
+
+        assertThat(result.getErrors()).extracting(StoreError::getDetail).containsExactly(StoreErrorDetail.SSRF_BLOCKED);
+    }
+
+    @Test
     @DisplayName("a screening refusal wrapped in another exception is still recognised")
     void ssrfBlockedAsCause() throws IOException {
-        SsrfProtectionDnsResolver.SsrfBlockedException blocked = mock(SsrfProtectionDnsResolver.SsrfBlockedException.class);
+        SsrfProtectionDnsResolver.SsrfBlockedException blocked = new SsrfProtectionDnsResolver.SsrfBlockedException("x");
         when(fetcher.get(eq(FEED_URL), anyMap(), anyInt())).thenThrow(new IOException("wrapped", blocked));
 
         StoreFetchResult result = client.fetch(StoreTarget.store(BASE, null, null));

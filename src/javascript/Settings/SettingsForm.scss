@@ -302,6 +302,40 @@ $focus-color: var(--color-accent_dark_contrast, #004781);
   gap: var(--spacing-small, 8px);
 }
 
+// The native dialog of Jahia versions whose Moonstone has no Modal (ResetDialog.jsx): close to the Moonstone Modal.
+.nativeDialog {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-big, 8px);
+  background: var(--color-light, #fff);
+  color: var(--color-dark, #131c21);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 50%);
+  }
+
+  > .dialog {
+    gap: var(--spacing-medium, 16px);
+    padding: var(--spacing-large, 24px);
+  }
+}
+
+.nativeDialogTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.nativeDialogFooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--spacing-small, 8px);
+}
+
 // Moonstone's Loader spins whatever the system setting: it stays still for users who ask for reduced motion.
 @media (prefers-reduced-motion: reduce) {
   .settings [class*='moonstone-loader'],

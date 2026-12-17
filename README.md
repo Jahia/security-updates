@@ -17,14 +17,15 @@ CVEs).
 
 | Need | Value |
 |---|---|
-| Jahia | 8.2.3.7 or later (`Jahia-Required-Version` in the module manifest, from the `jahia-modules` parent in `pom.xml`) |
+| Jahia | 8.2.2.0 or later (`Jahia-Required-Version` in the module manifest, from the `jahia-modules` parent in `pom.xml`) |
 | Modules | `serverSettings` and `graphql-dxm-provider` (`Jahia-Depends`), both part of a standard Jahia |
 | Network | Outbound HTTPS from every Jahia node to the stores (on a standard Jahia, `store.jahia.com`, the store of the module manager), through the Jahia proxy settings if any |
 | To see the page, the banner and the report | The `adminTemplates` permission (the permission that gives access to module management) |
 | To change the settings | The `admin` permission, held by the server administrators. A user with only `adminTemplates` (for example the web designer role) sees the settings read-only. |
 
-Jahia 8.2.3.7 is required because it screens every outbound request of the Jahia HTTP client against
-internal addresses at connect time (see [Security](#security)). Earlier 8.2 releases do not do it.
+The module screens its store requests against internal addresses on every supported version, with the same
+`jahia.properties` keys: Jahia 8.2.3.6 and later do it in their HTTP client, and on earlier versions the module
+does it itself (see [Security](#security)). Versions 1.0 and 1.1 of the module required Jahia 8.2.3.7.
 
 ## Installation
 
@@ -245,7 +246,7 @@ administration learn about the updates. It is **off by default**: turn it on in 
   sender address set there. On the Jahia versions where the mail-service module sends the mail (8.2.3.8 and
   later 8.2.3.x releases, 8.2.4 and later), the email goes to the default recipient of that module
   (`default.recipient` of `org.jahia.modules.mail`). Nothing is sent while the mail service is off or not
-  configured, nor, on 8.2.3.7, when the mail server settings have no administrator address.
+  configured, nor, on 8.2.3.7 and earlier, when the mail server settings have no administrator address.
 - **Only when there is something to do.** After each check whose report is kept, the email goes out when it is
   due and at least one finding reaches `emailMinimumSeverity` (default `HIGH`; a finding of unknown severity
   never counts). Jahia advisories and owner reports both count.
@@ -645,15 +646,31 @@ Notes:
   connect timeout, a 30 s read timeout, a 60 s deadline for the whole request (a watchdog thread cancels it),
   no redirects, and size limits (2 MB for
   the feed, 4 MB for the catalogue, at most 4 KB read of an error body). The whole check has 5 minutes.
-- **Outbound request screening (SSRF).** Jahia 8.2.3.7 refuses, at connect time, to connect to an
-  internal address (loopback, private networks, link-local, cloud metadata), even if the host name resolves
-  to one later. The report then shows the store as unavailable with the detail `SSRF_BLOCKED`. The module
-  has no way around it. For a store on a private network, in `jahia.properties` (or the
-  `jahia_cfg_jahia_httpClient_...` environment variables in Docker):
-  - `jahia.httpClient.allowedInternalHosts`: host names that may resolve to an internal address;
-  - `jahia.httpClient.blockInternalAddresses`: the switch of the screening;
-  - `jahia.httpClient.blockUnresolvableProxiedTargets`: whether a target that the Jahia server cannot
-    resolve but a proxy could is blocked.
+- **Outbound request screening (SSRF).** When `jahia.httpClient.blockInternalAddresses` is `true`, a store
+  request to an internal address (loopback, private networks, link-local and cloud metadata, shared address
+  space, IPv6 unique-local, and IPv6 forms that wrap one of them) is refused. The check runs when the connection
+  opens, so a host name that resolves to an internal address later (DNS rebinding) is refused too. The report
+  then shows the store as unavailable with the detail `SSRF_BLOCKED`. **Jahia ships it off** (its
+  `jahia.properties` sets `false`, and the module reads a missing key as `false`): turn it on to use it.
+  - Jahia 8.2.3.6 and later screen in their HTTP client, which the module uses.
+  - On Jahia 8.2.2.0 to 8.2.3.5, the module screens its own requests with the same rules and the same keys,
+    through an HTTP client of its own whose DNS resolver refuses internal addresses. That client follows the JVM
+    proxy settings as Jahia's does (`http(s).proxyHost`, `proxyPort`, `proxyUser`, `proxyPassword`,
+    `http.nonProxyHosts`). The proxy itself is never screened. Behind a proxy, the module first resolves the
+    store host and screens its addresses, and refuses a numeric host that a proxy may read as another address
+    (such as `0177.0.0.1`). It also treats IPv4-mapped and IPv4-translated IPv6 forms, and the local-use NAT64
+    prefix `64:ff9b:1::/48`, as internal. A refusal is logged at WARN:
+    `Security updates: refused a request to the host ...`.
+
+  In `jahia.properties` (or the `jahia_cfg_jahia_httpClient_...` environment variables in Docker):
+  - `jahia.httpClient.blockInternalAddresses`: the switch of the screening (`true` to turn it on);
+  - `jahia.httpClient.allowedInternalHosts`: a comma-separated list of host names and IP addresses that stay
+    reachable although they are internal, for a store on a private network;
+  - `jahia.httpClient.blockUnresolvableProxiedTargets`: behind a proxy, whether a store host that the Jahia
+    server cannot resolve (but the proxy could) is refused. Off by default: the proxy decides.
+
+  Restart Jahia after a change: Jahia reads these keys at startup. The module reads them before each request,
+  from the settings that Jahia loaded.
 - **Credentials.** Store credentials are sent only to the store they belong to, as Basic authentication, only
   over https. They are never logged nor returned, and transport errors are reported by exception type only.
 - **Untrusted text.** All feed text is untrusted: control characters are removed (tab, CR and LF become spaces) and lengths bounded on
@@ -680,8 +697,9 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 - **Header size is not bounded.** The size limits apply to response bodies only. Jahia core's
   `HttpClientService` builds its pools with the default `Http1Config`, which has no limit on the length or the
   number of response headers. A hostile store could stream headers until the heap runs out. This is reported
-  to Jahia. The module keeps the screened shared client on purpose: its own client would lose the SSRF
-  screening and the proxy settings. Configure only stores that you trust.
+  to Jahia. The module keeps Jahia's shared client on purpose, for the proxy settings and, from 8.2.3.6, the
+  screening. Its own client (Jahia before 8.2.3.6, screening on, no proxy) has the same default header limits.
+  Configure only stores that you trust.
 - **A third-party store can publish any advisory id.** The page shows `(from <store host>)` for an advisory that
   does not come from `store.jahia.com`. The official store wins for an id found in several feeds.
 - **Reading level.** The page uses the terms of a Jahia administrator (advisory, CVE, store, module list)

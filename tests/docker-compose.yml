@@ -16,8 +16,10 @@ services:
             # The JVM debugger (JDWP) is off by default. To debug, start the stack with JPDA=true in the environment
             # (for example "JPDA=true bash ci.startup.sh"), then attach to 127.0.0.1:8000.
             - JPDA=${JPDA:-false}
-            # Jahia's HTTP client refuses internal addresses (SSRF guard). Allow the fixture store, which a customer
-            # does the same way for a private store: jahia.httpClient.allowedInternalHosts.
+            # Outbound request screening (SSRF guard) on, which Jahia ships off: Jahia's HTTP client screens from 8.2.3.6,
+            # the module itself before. Every store request of the suite goes through it. Allow the fixture store,
+            # which a customer does the same way for a private store: jahia.httpClient.allowedInternalHosts.
+            - jahia_cfg_jahia_httpClient_blockInternalAddresses=true
             - jahia_cfg_jahia_httpClient_allowedInternalHosts=storefixture
             # The module only reads https stores. The JVM trusts the TEST-ONLY certificate of the fixture store
             # through a truststore made of the JDK cacerts of this image plus that certificate (generate-tls.sh).
