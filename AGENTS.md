@@ -27,10 +27,15 @@ fix security issues, from the Jahia Store security feed. Admin UI at
   it `false`). From Jahia 8.2.3.6 (`SsrfProtectionDnsResolver` present) always `HttpClientService.getHttpClient(url)`,
   which screens at connect time. Before 8.2.3.6 with the screening off, the same. Before 8.2.3.6 with it on: a
   direct route goes through the module's own client (`ScreenedDnsResolver`, rules in `InternalAddresses`, keys in
-  `ScreeningSettings`, refusal `OutboundRequestRefusedException`); a route through the JVM proxy goes through
-  Jahia's client after the module pre-resolves and screens the host (fail-open when it cannot resolve, unless
-  `blockUnresolvableProxiedTargets`). The proxy decision is the JVM `ProxySelector`, as in Jahia, which never
-  proxies loopback. Never use `getHttpClientForConfiguredTarget` (8.2.3.6+, unscreened): the URLs can be set by
+  `ScreeningSettings`, refusal `OutboundRequestRefusedException`), and so does a route through the JVM proxy: never
+  Jahia's client there, because Jahia 8.2.2.0 (fixed in 8.2.2.1, #4329) looks its proxy client up under a key that
+  never matches on Java 14+ and then returns its direct client, unscreened and without the proxy. The own client has
+  `SystemDefaultRoutePlanner(ProxySelector.getDefault())`, the proxy credentials of `http(s).proxyUser/proxyPassword`,
+  the proxy hosts exempt from the resolver (`ScreenedDnsResolver.jvmProxyHosts`), idle connections closed after 30 s.
+  Behind a proxy the target is pre-resolved and screened (fail-open when it cannot resolve, unless
+  `blockUnresolvableProxiedTargets`), and a numeric host other than a plain dotted quad is refused
+  (`InternalAddresses.isAmbiguousNumericHost`). The default `ProxySelector` never proxies loopback
+  (`http.nonProxyHosts`). Never use `getHttpClientForConfiguredTarget` (8.2.3.6+, unscreened): the URLs can be set by
   GraphQL users.
 
 ## Architecture
@@ -43,7 +48,7 @@ fix security issues, from the Jahia Store security feed. Admin UI at
 | `feed.JsonNesting` | Cheap depth pre-scan (rejects nesting above 64 outside strings). A quote opens a string only at the start of the document or after `{ [ , : ; =`, whitespace ignored, so a quote inside an unquoted token cannot hide the depth. Both parsers also catch `StackOverflowError` as a backstop: `INVALID_JSON`, "The security feed is nested too deeply" / "The module list is nested too deeply" |
 | `feed.UntrustedText`, `feed.Json`, `feed.BoundedReader` | Text cleaning, typed JSON access, size and deadline bounded body reads |
 | `feed.StoreClient` | Reads feed + catalogue of one store, maps every failure to a `StoreError` with a `StoreErrorDetail` (404 = `NOT_PUBLISHED`, catalogue skipped then); the catalogue is also skipped after a transport failure of the feed (`TIMEOUT`, `CONNECTION`, `SSRF_BLOCKED`), with no catalogue error; `TOO_LARGE`, HTTP status and parse errors still read it; messages never echo remote text |
-| `feed.JahiaHttpFetcher` (DS, own `deactivate()` = `cancelAll()` + stop the watchdog + close its own client) | GET through the client chosen above (own client: pool of 2 per route, 20 in all, no cookies, no redirects, no retries, built on first use): 10 s connect, 30 s response, one 60 s limit for the whole request, enforced by the daemon watchdog thread `security-updates-http-deadline`; no redirects; size limits (feed 2 MB, catalogue 4 MB); an error or oversized body is not read further and the connection is closed; keeps the current request so it can be aborted. Timeout: detail `TIMEOUT`, message `Security feed: timed out (SocketTimeoutException)` (`Module list: ` for the catalogue) |
+| `feed.JahiaHttpFetcher` (DS, own `deactivate()` = `cancelAll()` + stop the watchdog + close its own client) | GET through the client chosen above (own client: pool of 2 per route, 20 in all, idle eviction, no cookies, no redirects, no retries, built on first use): 10 s connect, 30 s response, one 60 s limit for the whole request, enforced by the daemon watchdog thread `security-updates-http-deadline`; no redirects; size limits (feed 2 MB, catalogue 4 MB); an error or oversized body is not read further and the connection is closed; keeps the current request so it can be aborted. Timeout: detail `TIMEOUT`, message `Security feed: timed out (SocketTimeoutException)` (`Module list: ` for the catalogue) |
 | `feed.ModuleManagerForgeSettingsReader` (DS, `ForgeSettingsReader`) | Module manager stores: OSGi factory configs `org.jahia.modules.modulemanager.forge.configuration` (module manager >= 2.14), else `JcrForgeSettingsReader`; throws `ForgeSettingsException` when unreadable (no silent fallback) |
 | `feed.JcrForgeSettingsReader` (plain class) | `/settings/forgesSettings` `jnt:forgeServerSettings` nodes (module manager <= 2.12), system session |
 | `feed.StoreUrls` | Absolute https only, ASCII, host, no user info / query / fragment; `isPlainHttp` for the `NOT_HTTPS` detail; `isJahiaStore` |

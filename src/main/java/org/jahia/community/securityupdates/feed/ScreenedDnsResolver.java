@@ -8,14 +8,18 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
  * The DNS resolver of the module's own HTTP client (Jahia before 8.2.3.6): it refuses a host that resolves to an
  * internal address while the screening is on, as Jahia's {@code SsrfProtectionDnsResolver} does. It runs when the
  * connection is opened, on the addresses the connection uses, so a name that changes its answer (DNS rebinding) is
- * screened too.
+ * screened too. The JVM proxy hosts are exempt, as in Jahia's screening: the connection to a proxy resolves the proxy,
+ * and the target is screened before the request (JahiaHttpFetcher).
  */
 final class ScreenedDnsResolver implements DnsResolver {
 
@@ -23,17 +27,38 @@ final class ScreenedDnsResolver implements DnsResolver {
 
     private final DnsResolver delegate;
     private final Supplier<ScreeningSettings> settings;
+    private final Supplier<Set<String>> exemptHosts;
 
     ScreenedDnsResolver(DnsResolver delegate, Supplier<ScreeningSettings> settings) {
+        this(delegate, settings, Collections::emptySet);
+    }
+
+    /** @param exemptHosts canonical host names never screened: the proxies */
+    ScreenedDnsResolver(DnsResolver delegate, Supplier<ScreeningSettings> settings, Supplier<Set<String>> exemptHosts) {
         this.delegate = delegate;
         this.settings = settings;
+        this.exemptHosts = exemptHosts;
     }
 
     @Override
     public InetAddress[] resolve(String host) throws UnknownHostException {
         InetAddress[] addresses = delegate.resolve(host);
-        screen(host, addresses, settings.get());
+        if (!exemptHosts.get().contains(InternalAddresses.canonicalize(host))) {
+            screen(host, addresses, settings.get());
+        }
         return addresses;
+    }
+
+    /** The hosts of the JVM proxy settings ({@code http.proxyHost}, {@code https.proxyHost}), canonical. */
+    static Set<String> jvmProxyHosts() {
+        Set<String> hosts = new HashSet<>();
+        for (String key : new String[]{"http.proxyHost", "https.proxyHost"}) {
+            String host = InternalAddresses.canonicalize(System.getProperty(key));
+            if (!host.isEmpty()) {
+                hosts.add(host);
+            }
+        }
+        return hosts;
     }
 
     /**

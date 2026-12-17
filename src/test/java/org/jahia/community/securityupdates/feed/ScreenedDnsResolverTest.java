@@ -124,6 +124,45 @@ class ScreenedDnsResolverTest {
     }
 
     @Test
+    @DisplayName("screening on: the JVM proxy is exempt, as in Jahia's screening, whatever address it has")
+    void proxyExempt() throws UnknownHostException {
+        blocking();
+        name("Proxy.Intranet", "10.0.0.9");
+        name("other.intranet", "10.0.0.9");
+        ScreenedDnsResolver withProxy = new ScreenedDnsResolver(dns, () -> ScreeningSettings.read(properties::get),
+                () -> java.util.Collections.singleton("proxy.intranet"));
+
+        assertThat(withProxy.resolve("Proxy.Intranet")).hasSize(1);
+        assertThatThrownBy(() -> withProxy.resolve("other.intranet")).isInstanceOf(OutboundRequestRefusedException.class);
+    }
+
+    @Test
+    @DisplayName("the proxy hosts are read from the JVM proxy properties")
+    void proxyHostsFromSystemProperties() {
+        String savedHttp = System.getProperty("http.proxyHost");
+        String savedHttps = System.getProperty("https.proxyHost");
+        try {
+            System.setProperty("http.proxyHost", " Proxy.Intranet ");
+            System.setProperty("https.proxyHost", "10.0.0.9");
+            assertThat(ScreenedDnsResolver.jvmProxyHosts()).containsExactlyInAnyOrder("proxy.intranet", "10.0.0.9");
+            System.clearProperty("http.proxyHost");
+            System.clearProperty("https.proxyHost");
+            assertThat(ScreenedDnsResolver.jvmProxyHosts()).isEmpty();
+        } finally {
+            restore("http.proxyHost", savedHttp);
+            restore("https.proxyHost", savedHttps);
+        }
+    }
+
+    private static void restore(String key, String value) {
+        if (value == null) {
+            System.clearProperty(key);
+        } else {
+            System.setProperty(key, value);
+        }
+    }
+
+    @Test
     @DisplayName("a name that does not resolve fails as a plain unknown host, not as a refusal")
     void unknownHost() {
         blocking();

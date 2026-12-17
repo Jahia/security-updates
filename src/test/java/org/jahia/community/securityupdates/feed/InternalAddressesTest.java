@@ -41,6 +41,42 @@ class InternalAddressesTest {
         assertThat(InternalAddresses.isInternal(literal(ip))).isFalse();
     }
 
+    private static InetAddress ipv6(int... bytes) throws UnknownHostException {
+        byte[] address = new byte[16];
+        for (int i = 0; i < 16; i++) {
+            address[i] = (byte) bytes[i];
+        }
+        // an Inet6Address even for an IPv4-mapped address, as a native lookup may return it
+        return java.net.Inet6Address.getByAddress(null, address, -1);
+    }
+
+    @Test
+    @DisplayName("IPv6 forms that wrap an internal IPv4 address, held as Inet6Address, are internal")
+    void wrappedForms() throws UnknownHostException {
+        // ::ffff:169.254.169.254 (IPv4-mapped)
+        assertThat(InternalAddresses.isInternal(ipv6(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 169, 254, 169, 254))).isTrue();
+        // ::ffff:0:127.0.0.1 (SIIT, IPv4-translated)
+        assertThat(InternalAddresses.isInternal(ipv6(0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0, 0, 127, 0, 0, 1))).isTrue();
+        // 64:ff9b:1::/48, the local-use NAT64 prefix (RFC 8215): never public
+        assertThat(InternalAddresses.isInternal(ipv6(0, 0x64, 0xff, 0x9b, 0, 1, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8))).isTrue();
+        // a mapped public address stays public
+        assertThat(InternalAddresses.isInternal(ipv6(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 8, 8, 8, 8))).isFalse();
+    }
+
+    @ParameterizedTest(name = "{0} is an ambiguous numeric host")
+    @ValueSource(strings = {"0177.0.0.1", "017700000001", "2130706433", "0x7f.0.0.1", "0x7f000001", "127.1", "10.0.1",
+            "1.2.3.04", "00.1.2.3"})
+    void ambiguousNumericHosts(String host) {
+        assertThat(InternalAddresses.isAmbiguousNumericHost(host)).isTrue();
+    }
+
+    @ParameterizedTest(name = "{0} is not an ambiguous numeric host")
+    @ValueSource(strings = {"8.8.8.8", "10.0.0.1", "0.0.0.0", "255.255.255.255", "store.example", "fd00::1",
+            "1x.example", "0x.example", "123.example"})
+    void unambiguousHosts(String host) {
+        assertThat(InternalAddresses.isAmbiguousNumericHost(host)).isFalse();
+    }
+
     @Test
     @DisplayName("an address that could not be resolved counts as internal")
     void nullIsInternal() {

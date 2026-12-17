@@ -136,27 +136,80 @@ class JahiaHttpFetcherScreeningTest {
     }
 
     @Test
-    @DisplayName("older Jahia, screening on, behind a proxy: an allowed target goes through Jahia's client (and proxy)")
+    @DisplayName("older Jahia, screening on, behind a proxy: an allowed target goes through the module's client, never "
+            + "Jahia's (whose proxy lookup fails on Jahia 8.2.2.0 and JDK 14+, which then connects directly, unscreened)")
     void olderJahiaProxiedTargetAllowed() throws IOException {
         blocking();
         properties.put("jahia.httpClient.allowedInternalHosts", "127.0.0.1");
         proxied = true;
 
         assertThat(get(fetcher(false)).getBody()).isEqualTo(BODY);
-        verify(httpClientService).getHttpClient(url);
+        verify(httpClientService, never()).getHttpClient(anyString());
     }
 
     @Test
-    @DisplayName("behind a proxy, a target this server cannot resolve is left to the proxy by default")
-    void unresolvableProxiedTargetDeferred() throws IOException {
+    @DisplayName("older Jahia, screening on: the module's client goes through the JVM proxy, which is exempt from the "
+            + "screening, after the target was screened")
+    void throughTheJvmProxy() throws IOException {
+        blocking();
+        dns = host -> "store.example".equals(host)
+                ? new java.net.InetAddress[]{java.net.InetAddress.getByName("8.8.8.8")}
+                : java.net.InetAddress.getAllByName(host);
+        String[] keys = {"http.proxyHost", "http.proxyPort", "http.nonProxyHosts"};
+        String[] saved = new String[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            saved[i] = System.getProperty(keys[i]);
+        }
+        try {
+            // the loopback server acts as the proxy: it gets "GET http://store.example/feed.json"
+            System.setProperty("http.proxyHost", "127.0.0.1");
+            System.setProperty("http.proxyPort", String.valueOf(server.getAddress().getPort()));
+            System.clearProperty("http.nonProxyHosts");
+            fetcher = new JahiaHttpFetcher(JahiaHttpFetcher.Timeouts.DEFAULT, false,
+                    () -> ScreeningSettings.read(properties::get), host -> dns.resolve(host), JahiaHttpFetcher::isProxied);
+            fetcher.setHttpClientService(httpClientService);
+
+            assertThat(fetcher.get("http://store.example/feed.json", Collections.emptyMap(), 1024).getBody()).isEqualTo(BODY);
+            verify(httpClientService, never()).getHttpClient(anyString());
+        } finally {
+            for (int i = 0; i < keys.length; i++) {
+                if (saved[i] == null) {
+                    System.clearProperty(keys[i]);
+                } else {
+                    System.setProperty(keys[i], saved[i]);
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("behind a proxy, a numeric host that the proxy may read otherwise than Java (0177.0.0.1) is refused")
+    void ambiguousNumericProxiedTarget() {
+        blocking();
+        proxied = true;
+        JahiaHttpFetcher f = fetcher(false);
+
+        assertThatThrownBy(() -> f.get("http://0177.0.0.1/feed.json", Collections.emptyMap(), 1024))
+                .isInstanceOf(OutboundRequestRefusedException.class);
+        assertThatThrownBy(() -> f.get("http://017700000001/feed.json", Collections.emptyMap(), 1024))
+                .isInstanceOf(OutboundRequestRefusedException.class);
+        verify(httpClientService, never()).getHttpClient(anyString());
+    }
+
+    @Test
+    @DisplayName("behind a proxy, a target this server cannot resolve is left to the proxy by default: not refused")
+    void unresolvableProxiedTargetDeferred() {
         blocking();
         proxied = true;
         dns = host -> {
             throw new UnknownHostException(host);
         };
+        JahiaHttpFetcher f = fetcher(false);
 
-        assertThat(get(fetcher(false)).getBody()).isEqualTo(BODY);
-        verify(httpClientService).getHttpClient(url);
+        // past the screening; the test has no proxy, so the module's client then fails to resolve the name itself
+        assertThatThrownBy(() -> get(f)).isInstanceOf(UnknownHostException.class)
+                .isNotInstanceOf(OutboundRequestRefusedException.class);
+        verify(httpClientService, never()).getHttpClient(anyString());
     }
 
     @Test

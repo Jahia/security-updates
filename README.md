@@ -653,11 +653,14 @@ Notes:
   then shows the store as unavailable with the detail `SSRF_BLOCKED`. **Jahia ships it off** (its
   `jahia.properties` sets `false`, and the module reads a missing key as `false`): turn it on to use it.
   - Jahia 8.2.3.6 and later screen in their HTTP client, which the module uses.
-  - On Jahia 8.2.2.0 to 8.2.3.5, the module screens its own requests with the same rules and the same keys. A
-    store reached directly goes through an HTTP client of the module whose DNS resolver refuses internal
-    addresses. A store reached through the JVM proxy (`http(s).proxyHost`, `http.nonProxyHosts`) goes through
-    Jahia's client, to keep the proxy, after the module has resolved the store host and screened its addresses.
-    A refusal is logged at WARN: `Security updates: refused a request to the host ...`.
+  - On Jahia 8.2.2.0 to 8.2.3.5, the module screens its own requests with the same rules and the same keys,
+    through an HTTP client of its own whose DNS resolver refuses internal addresses. That client follows the JVM
+    proxy settings as Jahia's does (`http(s).proxyHost`, `proxyPort`, `proxyUser`, `proxyPassword`,
+    `http.nonProxyHosts`). The proxy itself is never screened. Behind a proxy, the module first resolves the
+    store host and screens its addresses, and refuses a numeric host that a proxy may read as another address
+    (such as `0177.0.0.1`). It also treats IPv4-mapped and IPv4-translated IPv6 forms, and the local-use NAT64
+    prefix `64:ff9b:1::/48`, as internal. A refusal is logged at WARN:
+    `Security updates: refused a request to the host ...`.
 
   In `jahia.properties` (or the `jahia_cfg_jahia_httpClient_...` environment variables in Docker):
   - `jahia.httpClient.blockInternalAddresses`: the switch of the screening (`true` to turn it on);

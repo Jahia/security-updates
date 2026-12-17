@@ -2,13 +2,19 @@ package org.jahia.community.securityupdates.feed;
 
 import org.apache.hc.client5.http.DnsResolver;
 import org.apache.hc.client5.http.SystemDefaultDnsResolver;
+import org.apache.hc.client5.http.auth.AuthScope;
+import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
+import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.impl.routing.SystemDefaultRoutePlanner;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.util.TimeValue;
 import org.apache.hc.core5.util.Timeout;
 import org.jahia.services.notification.HttpClientService;
 import org.osgi.service.component.annotations.Component;
@@ -48,10 +54,13 @@ import java.util.function.Supplier;
  * <li>Jahia 8.2.3.6 and later screen in {@link HttpClientService#getHttpClient(String)} itself
  * ({@code SsrfProtectionDnsResolver}): every request goes through that client.</li>
  * <li>On an older Jahia, while the screening is off, the same: Jahia's client.</li>
- * <li>On an older Jahia, with the screening on, a target reached directly goes through the module's own client,
- * whose DNS resolver ({@link ScreenedDnsResolver}) refuses internal addresses when the connection is opened, which
- * also covers DNS rebinding. A target reached through the JVM's HTTP proxy goes through Jahia's client, to keep
- * the proxy, after the module resolved and screened it here, as Jahia's own screening does for a proxied route.</li>
+ * <li>On an older Jahia, with the screening on, every request goes through the module's own client, never Jahia's:
+ * its DNS resolver ({@link ScreenedDnsResolver}) refuses internal addresses when the connection is opened, which
+ * also covers DNS rebinding. It follows the JVM proxy settings, as Jahia's client does ({@code http(s).proxyHost},
+ * {@code proxyPort}, {@code proxyUser}, {@code proxyPassword}, {@code http.nonProxyHosts}); the proxy hosts are
+ * exempt, and a target reached through a proxy is resolved and screened here first, as Jahia's own screening does
+ * for a proxied route. Jahia's client is not used there because Jahia 8.2.2.0 looks its proxy client up under a
+ * key that does not match on Java 14 and later, and then hands back its direct client, unscreened.</li>
  * </ul>
  *
  * <p>The status code is kept
@@ -78,6 +87,8 @@ public class JahiaHttpFetcher implements HttpFetcher {
     /** As Jahia's own pool: 2 connections per route. */
     private static final int MAX_CONNECTIONS_PER_ROUTE = 2;
     private static final int MAX_CONNECTIONS = 20;
+    /** A kept-alive connection is closed after that long unused, so a host removed from the allow-list stays out. */
+    private static final long IDLE_CONNECTION_SECONDS = 30;
     private static final Logger logger = LoggerFactory.getLogger(JahiaHttpFetcher.class);
 
     /** Resolves a host name to its addresses; a seam for the tests. */
@@ -141,9 +152,10 @@ public class JahiaHttpFetcher implements HttpFetcher {
         if (service == null) {
             throw new IOException("Jahia HTTP client service not available");
         }
-        CloseableHttpClient client = selectClient(service, url);
+        Selected selected = selectClient(service, url);
+        CloseableHttpClient client = selected.client;
         HttpGet request = new HttpGet(url);
-        RequestConfig.Builder builder = client == screenedClient ? RequestConfig.custom()
+        RequestConfig.Builder builder = selected.isModuleClient ? RequestConfig.custom()
                 : service.getRequestConfigBuilder(client);
         RequestConfig config = connectTimeout(builder, timeouts.connect)
                 .setConnectionRequestTimeout(Timeout.ofMilliseconds(timeouts.connect.toMillis()))
@@ -189,24 +201,34 @@ public class JahiaHttpFetcher implements HttpFetcher {
         }
     }
 
+    /** The client of one request, and whether it is the module's own. */
+    private static final class Selected {
+        private final CloseableHttpClient client;
+        private final boolean isModuleClient;
+
+        Selected(CloseableHttpClient client, boolean isModuleClient) {
+            this.client = client;
+            this.isModuleClient = isModuleClient;
+        }
+    }
+
     /**
-     * The client for one URL, by the table of the class comment. Throws {@link OutboundRequestRefusedException} when
+     * The client for one URL, by the list of the class comment. Throws {@link OutboundRequestRefusedException} when
      * the module's screening refuses a proxied target.
      */
-    private CloseableHttpClient selectClient(HttpClientService service, String url) throws IOException {
+    private Selected selectClient(HttpClientService service, String url) throws IOException {
         if (jahiaScreens) {
-            return service.getHttpClient(url);
+            return new Selected(service.getHttpClient(url), false);
         }
         ScreeningSettings settings = screeningSettings.get();
         if (!settings.isBlocking()) {
-            return service.getHttpClient(url);
+            return new Selected(service.getHttpClient(url), false);
         }
         URI uri = toUri(url);
         if (proxied.test(uri)) {
             screenProxiedTarget(uri.getHost(), settings);
-            return service.getHttpClient(url);
         }
-        return screenedClient();
+        return new Selected(screenedClient(), true);
     }
 
     private static URI toUri(String url) throws IOException {
@@ -221,7 +243,11 @@ public class JahiaHttpFetcher implements HttpFetcher {
         }
     }
 
-    /** Whether the JVM's proxy settings send this URL through an HTTP proxy, as Jahia's client selection reads them. */
+    /**
+     * Whether the JVM's proxy settings send this URL through an HTTP proxy: the same {@link ProxySelector} as the route
+     * planner of the module's client. The default selector never proxies the hosts of {@code http.nonProxyHosts},
+     * which by default include loopback.
+     */
     static boolean isProxied(URI uri) {
         ProxySelector selector = ProxySelector.getDefault();
         if (selector == null) {
@@ -244,6 +270,10 @@ public class JahiaHttpFetcher implements HttpFetcher {
         String bareHost = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
         if (settings.getAllowedHosts().contains(InternalAddresses.canonicalize(bareHost))) {
             return;
+        }
+        if (InternalAddresses.isAmbiguousNumericHost(bareHost)) {
+            throw new OutboundRequestRefusedException("The host '" + bareHost
+                    + "' is a numeric form that the proxy may read as another address");
         }
         InetAddress[] addresses;
         try {
@@ -274,19 +304,51 @@ public class JahiaHttpFetcher implements HttpFetcher {
                 public String resolveCanonicalHostname(String host) throws UnknownHostException {
                     return SystemDefaultDnsResolver.INSTANCE.resolveCanonicalHostname(host);
                 }
-            }, screeningSettings);
-            screenedClient = HttpClients.custom()
+            }, screeningSettings, ScreenedDnsResolver::jvmProxyHosts);
+            HttpClientBuilder builder = HttpClients.custom()
                     .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
                             .setDnsResolver(dns)
                             .setMaxConnPerRoute(MAX_CONNECTIONS_PER_ROUTE)
                             .setMaxConnTotal(MAX_CONNECTIONS)
                             .build())
+                    .evictExpiredConnections()
+                    .evictIdleConnections(TimeValue.ofSeconds(IDLE_CONNECTION_SECONDS))
                     .disableCookieManagement()
                     .disableRedirectHandling()
-                    .disableAutomaticRetries()
-                    .build();
+                    .disableAutomaticRetries();
+            ProxySelector selector = ProxySelector.getDefault();
+            if (selector != null) {
+                builder.setRoutePlanner(new SystemDefaultRoutePlanner(selector));
+            }
+            BasicCredentialsProvider proxyCredentials = proxyCredentials();
+            if (proxyCredentials != null) {
+                builder.setDefaultCredentialsProvider(proxyCredentials);
+            }
+            screenedClient = builder.build();
         }
         return screenedClient;
+    }
+
+    /**
+     * The credentials of the JVM proxies, read as Jahia's client reads them ({@code http(s).proxyUser} and
+     * {@code proxyPassword}), for their host only; null when none is set. Never logged.
+     */
+    private static BasicCredentialsProvider proxyCredentials() {
+        BasicCredentialsProvider provider = null;
+        for (String protocol : new String[]{"http", "https"}) {
+            String host = System.getProperty(protocol + ".proxyHost");
+            String user = System.getProperty(protocol + ".proxyUser");
+            if (host == null || host.trim().isEmpty() || user == null || user.isEmpty()) {
+                continue;
+            }
+            if (provider == null) {
+                provider = new BasicCredentialsProvider();
+            }
+            String password = System.getProperty(protocol + ".proxyPassword", "");
+            provider.setCredentials(new AuthScope(host.trim(), Integer.getInteger(protocol + ".proxyPort", -1)),
+                    new UsernamePasswordCredentials(user, password.toCharArray()));
+        }
+        return provider;
     }
 
     /** Whether a class can be loaded from the Jahia API, without initialising it. */
