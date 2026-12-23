@@ -1,6 +1,6 @@
 /// <reference types="vitest/config" />
 import {fileURLToPath} from 'node:url';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
 import jahiaFederationPlugin from '@jahia/vite-federation-plugin';
 import sbom from 'rollup-plugin-sbom';
 
@@ -8,6 +8,13 @@ import sbom from 'rollup-plugin-sbom';
 // app-shell runtime, so it is only used for the production build.
 const isVitest = Boolean(process.env.VITEST);
 const mock = name => fileURLToPath(new URL(`./src/javascript/__mocks__/${name}`, import.meta.url));
+
+// pom.xml leaves the source maps out of the jar: keep them for debugging a build, but do not reference them
+// from the bundles (the federation plugin turns `build.sourcemap` on).
+const hiddenSourceMaps = (): Plugin => ({
+    name: 'hidden-source-maps',
+    config: () => ({build: {sourcemap: 'hidden'}})
+});
 
 export default defineConfig({
     build: {
@@ -19,7 +26,8 @@ export default defineConfig({
                 './init': './src/javascript/init.js'
             }
         }),
-        sbom({specVersion: '1.4', rootComponentType: 'library', outDir: 'bom'})
+        sbom({specVersion: '1.4', rootComponentType: 'library', outDir: 'bom'}),
+        hiddenSourceMaps()
     ],
     test: {
         globals: true,
