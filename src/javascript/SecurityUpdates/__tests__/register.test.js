@@ -1,9 +1,10 @@
+import {vi} from 'vitest';
 import {registry} from '@jahia/ui-extender';
 import registerRoute, {ROUTE_KEY} from '../register';
 import {SecurityUpdates} from '../SecurityUpdates';
 
-jest.mock('@jahia/ui-extender', () => ({registry: {add: jest.fn()}}));
-jest.mock('../SecurityUpdates', () => ({SecurityUpdates: () => null}));
+vi.mock('@jahia/ui-extender', () => ({registry: {add: vi.fn()}}));
+vi.mock('../SecurityUpdates', () => ({SecurityUpdates: () => null}));
 
 describe('register', () => {
     test('adds the admin route under System components, for users with adminTemplates', () => {

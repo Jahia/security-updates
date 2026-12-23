@@ -1,3 +1,4 @@
+import {vi} from 'vitest';
 import {fireEvent, render, screen, within} from '@testing-library/react';
 import {axe} from 'jest-axe';
 import {NativeResetDialog} from '../ResetDialog';
@@ -12,10 +13,10 @@ describe('NativeResetDialog', () => {
     const saved = {showModal: proto.showModal, close: proto.close};
 
     beforeEach(() => {
-        proto.showModal = jest.fn(function () {
+        proto.showModal = vi.fn(function () {
             this.setAttribute('open', '');
         });
-        proto.close = jest.fn(function () {
+        proto.close = vi.fn(function () {
             this.removeAttribute('open');
         });
     });
@@ -26,8 +27,8 @@ describe('NativeResetDialog', () => {
     });
 
     const renderDialog = (isOpen, handlers = {}) => {
-        const onCancel = handlers.onCancel || jest.fn();
-        const onConfirm = handlers.onConfirm || jest.fn();
+        const onCancel = handlers.onCancel || vi.fn();
+        const onConfirm = handlers.onConfirm || vi.fn();
         const result = render(<NativeResetDialog isOpen={isOpen} onCancel={onCancel} onConfirm={onConfirm}/>);
         return {...result, onCancel, onConfirm};
     };
@@ -110,28 +111,28 @@ describe('NativeResetDialog', () => {
 
 describe('ResetDialog', () => {
     afterEach(() => {
-        jest.resetModules();
-        jest.dontMock('@jahia/moonstone');
+        vi.resetModules();
+        vi.doUnmock('@jahia/moonstone');
     });
 
-    it('uses the Moonstone Modal when the Moonstone of Jahia has one (Jahia 8.2.3 and later)', () => {
-        const {ResetDialog} = require('../ResetDialog');
+    it('uses the Moonstone Modal when the Moonstone of Jahia has one (Jahia 8.2.3 and later)', async () => {
+        const {ResetDialog} = await import('../ResetDialog');
 
-        render(<ResetDialog isOpen onCancel={jest.fn()} onConfirm={jest.fn()}/>);
+        render(<ResetDialog isOpen onCancel={vi.fn()} onConfirm={vi.fn()}/>);
 
         expect(screen.getByRole('dialog')).toHaveAttribute('data-moonstone', 'Modal');
     });
 
-    it('falls back to the native dialog when the Moonstone of Jahia has no Modal (Moonstone 2.11, Jahia 8.2.2)', () => {
-        jest.resetModules();
-        jest.doMock('@jahia/moonstone', () => ({
-            ...jest.requireActual('../../__mocks__/jahiaMoonstone'),
+    it('falls back to the native dialog when the Moonstone of Jahia has no Modal (Moonstone 2.11, Jahia 8.2.2)', async () => {
+        vi.resetModules();
+        vi.doMock('@jahia/moonstone', async () => ({
+            ...await vi.importActual('../../__mocks__/jahiaMoonstone'),
             Modal: undefined,
             ModalHeader: undefined,
             ModalBody: undefined,
             ModalFooter: undefined
         }));
-        const {ResetDialog, NativeResetDialog: native} = require('../ResetDialog');
+        const {ResetDialog, NativeResetDialog: native} = await import('../ResetDialog');
 
         expect(ResetDialog).toBe(native);
     });

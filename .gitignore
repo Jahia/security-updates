@@ -18,10 +18,17 @@ node_modules
 node
 yarn-error.log
 .yarn-integrity
-# Webpack chunks (only the main bundle is committed)
+# Build output (Vite)
 src/main/resources/javascript/apps
 
 .env
 **/install-state.gz
 
 coverage
+
+# Vite / Module Federation temporary files
+.__*
+
+# Yarn 4: keep only the release binary
+.yarn/*
+!.yarn/releases

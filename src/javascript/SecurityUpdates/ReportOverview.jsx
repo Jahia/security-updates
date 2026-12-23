@@ -1,6 +1,6 @@
 import {useTranslation} from 'react-i18next';
 import {Typography} from '@jahia/moonstone';
-import styles from './SecurityUpdates.scss';
+import styles from './SecurityUpdates.module.scss';
 import {NS} from '../common/constants';
 import {values} from '../common/i18n';
 import {formatDateTime} from './securityUpdatesUtils';

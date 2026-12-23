@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import {useTranslation} from 'react-i18next';
 import {Input, Switch, Textarea, Typography} from '@jahia/moonstone';
-import styles from './SettingsForm.scss';
+import styles from './SettingsForm.module.scss';
 import {DEFAULT_BANNER_BACKGROUND, DEFAULT_BANNER_TEXT, MAX_HOURS, MIN_HOURS, NS} from '../common/constants';
 import {values} from '../common/i18n';
 import {normalizeHex} from './colorUtils';

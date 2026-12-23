@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import {useMutation, useQuery} from '@apollo/client';
 import {useTranslation} from 'react-i18next';
 import {Button, Chip, Header, LayoutContent, Loader, Typography} from '@jahia/moonstone';
-import styles from './SecurityUpdates.scss';
+import styles from './SecurityUpdates.module.scss';
 import {GET_SECURITY_REPORT, REFRESH_SECURITY_REPORT} from './SecurityUpdates.gql';
 import {SettingsForm} from '../Settings/SettingsForm';
 import {NS, PAGE_EVENT, QUERY_FETCH_POLICY} from '../common/constants';

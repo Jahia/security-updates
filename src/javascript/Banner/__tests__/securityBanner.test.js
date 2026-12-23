@@ -1,3 +1,4 @@
+import {vi} from 'vitest';
 import {
     ANNOUNCED_KEY,
     BANNER_ID,
@@ -58,11 +59,13 @@ const answer = (overrides = {}, hasPermission = true) => ({
 });
 
 const fetchAnswering = (...bodies) => {
-    const fetchImpl = jest.fn();
+    const fetchImpl = vi.fn();
     bodies.forEach(body => fetchImpl.mockReturnValueOnce(response(body)));
     return fetchImpl;
 };
 
+// Jest's doNotFake: ['setTimeout'] for Vitest, which only takes the list of the timers to fake
+const FAKE_TIMERS_BUT_TIMEOUTS = ['setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'Date', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'performance'];
 const show = (fetchImpl, options = {}) => showSecurityBanner({t, language: 'fr', fetchImpl, ...options});
 const banner = () => document.getElementById(BANNER_ID);
 const dismissButton = () => document.querySelector('[data-sel-role="security-updates-banner-dismiss"]');
@@ -83,7 +86,7 @@ describe('showSecurityBanner', () => {
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     test('one request asks for the permission and the banner decision, with the dismissal keys, not the findings', async () => {
@@ -142,37 +145,37 @@ describe('showSecurityBanner', () => {
     });
 
     test('announces itself politely once, a moment after it appears', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         await show(fetchAnswering(answer()));
 
         expect(live().textContent).toBe('');
-        jest.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(1500);
         expect(live().textContent).toBe('banner.message.other {n=2, threshold=banner.threshold.HIGH}');
     });
 
     test('is not announced again when it comes back with the same count and keys, only when they change', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         await show(fetchAnswering(answer()));
-        jest.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(1500);
         removeBanner();
 
         await show(fetchAnswering(answer()));
-        jest.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(1500);
         expect(live().textContent).toBe('');
         await show(fetchAnswering(answer()));
-        jest.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(1500);
         expect(live().textContent).toBe('');
 
         await show(fetchAnswering(answer({count: 3, dismissalKeys: [...KEYS, 'jcontent|JSA-3']})));
-        jest.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(1500);
         expect(live().textContent).toBe('banner.message.other {n=3, threshold=banner.threshold.HIGH}');
         // The hashed keys: the session storage does not name the components either.
         expect(window.sessionStorage.getItem(ANNOUNCED_KEY)).toBe(`3|${hashed([...KEYS, 'jcontent|JSA-3']).sort().join(',')}`);
     });
 
     test('without a usable session storage, the page remembers what it announced', async () => {
-        jest.useFakeTimers();
-        const debug = jest.spyOn(console, 'debug').mockImplementation(() => undefined);
+        vi.useFakeTimers();
+        const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
         const broken = {
             getItem: () => {
                 throw new Error('SecurityError');
@@ -182,15 +185,15 @@ describe('showSecurityBanner', () => {
             }
         };
         await show(fetchAnswering(answer({count: 7})), {session: broken});
-        jest.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(1500);
         expect(live().textContent).toContain('n=7');
         removeBanner();
 
         await show(fetchAnswering(answer({count: 7})), {session: broken});
-        jest.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(1500);
         expect(live().textContent).toBe('');
         await show(fetchAnswering(answer({count: 7})), {session: null});
-        jest.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(1500);
         expect(live().textContent).toBe('');
         debug.mockRestore();
     });
@@ -222,9 +225,9 @@ describe('showSecurityBanner', () => {
         ['a malformed answer', () => response({data: {jcr: {nodeByPath: {hasPermission: true}}, securityUpdates: null}})],
         ['an answer that is not JSON', () => Promise.resolve({ok: true, json: () => Promise.reject(new SyntaxError('x'))})]
     ])('stays silent on %s', async (name, failing) => {
-        const debug = jest.spyOn(console, 'debug').mockImplementation(() => undefined);
+        const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
 
-        expect(await show(jest.fn(failing))).toBe(false);
+        expect(await show(vi.fn(failing))).toBe(false);
         expect(banner()).toBeNull();
         expect(debug).toHaveBeenCalled();
         debug.mockRestore();
@@ -297,13 +300,13 @@ describe('showSecurityBanner', () => {
             ['HOURS', {dismissHours: 1}, 'banner.hidden.HOURS.one {n=1}'],
             ['UNTIL_CHANGE', {}, 'banner.hidden.UNTIL_CHANGE']
         ])('hiding with the %s policy says so politely, and when the banner comes back', async (policy, extra, text) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             await show(fetchAnswering(answer({dismissPolicy: policy, ...extra})), {language: 'en'});
             expect(feedback()).toHaveAttribute('role', 'status');
             expect(feedback().textContent).toBe('');
 
             dismissButton().click();
-            jest.advanceTimersByTime(200);
+            vi.advanceTimersByTime(200);
 
             expect(feedback().textContent).toBe(text);
             expect(banner()).toBeNull();
@@ -467,7 +470,7 @@ describe('showSecurityBanner', () => {
         });
 
         test('keeps a scroll padding as tall as the banner on its edge, and restores the page\'s own when it goes', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             document.documentElement.style.setProperty('scroll-padding-top', '5px');
             await show(fetchAnswering(answer()));
             const style = document.documentElement.style;
@@ -475,7 +478,7 @@ describe('showSecurityBanner', () => {
 
             banner().getBoundingClientRect = () => ({top: 600, bottom: 700, left: 800, right: 1200, height: 100});
             window.dispatchEvent(new Event('resize'));
-            jest.advanceTimersByTime(20);
+            vi.advanceTimersByTime(20);
             expect(style.getPropertyValue('scroll-padding-bottom')).toBe('calc(100px + 1rem)');
 
             const button = document.querySelector('main button');
@@ -491,9 +494,9 @@ describe('showSecurityBanner', () => {
         });
 
         test('checks the focused element again after the browser scrolled it, and on scroll and resize, once per frame', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             await show(fetchAnswering(answer()));
-            const frames = jest.spyOn(window, 'requestAnimationFrame');
+            const frames = vi.spyOn(window, 'requestAnimationFrame');
             const button = document.querySelector('main button');
             banner().getBoundingClientRect = () => ({top: 600, bottom: 700, left: 800, right: 1200, height: 100});
             button.getBoundingClientRect = () => ({top: 10, bottom: 40, left: 10, right: 100});
@@ -502,7 +505,7 @@ describe('showSecurityBanner', () => {
 
             // Scrolled into view under the banner, inside a container of the page (its scroll event does not bubble).
             button.getBoundingClientRect = () => ({top: 650, bottom: 680, left: 900, right: 1000});
-            jest.advanceTimersByTime(20);
+            vi.advanceTimersByTime(20);
             expect(banner().getAttribute('data-position')).toBe('top');
 
             banner().getBoundingClientRect = () => ({top: 0, bottom: 100, left: 800, right: 1200, height: 100});
@@ -512,10 +515,10 @@ describe('showSecurityBanner', () => {
             document.querySelector('main').dispatchEvent(new Event('scroll'));
             window.dispatchEvent(new Event('resize'));
             expect(frames).toHaveBeenCalledTimes(1);
-            jest.advanceTimersByTime(20);
+            vi.advanceTimersByTime(20);
             // The same element moved under the banner right after a move: it waits for the end of the hold, then moves.
             expect(banner().getAttribute('data-position')).toBe('top');
-            jest.advanceTimersByTime(FLIP_HOLD_MS);
+            vi.advanceTimersByTime(FLIP_HOLD_MS);
             expect(banner().getAttribute('data-position')).toBe('bottom');
             frames.mockClear();
 
@@ -526,13 +529,13 @@ describe('showSecurityBanner', () => {
         });
 
         test('a frame still pending when the banner goes does nothing', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             await show(fetchAnswering(answer()));
             window.dispatchEvent(new Event('resize'));
             const element = banner();
             element.remove();
 
-            expect(() => jest.advanceTimersByTime(20)).not.toThrow();
+            expect(() => vi.advanceTimersByTime(20)).not.toThrow();
             removeBanner();
         });
 
@@ -558,7 +561,7 @@ describe('showSecurityBanner', () => {
         };
 
         test('TOP is a full-width bar, first in the page, that reserves its height at the top of the window', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             await show(fetchAnswering(answer({position: 'TOP'})));
 
             const element = banner();
@@ -569,7 +572,7 @@ describe('showSecurityBanner', () => {
 
             sizeBanner(48.2);
             window.dispatchEvent(new Event('resize'));
-            jest.advanceTimersByTime(20);
+            vi.advanceTimersByTime(20);
             expect(root().style.getPropertyValue(SPACE_VARIABLE)).toBe('49px');
             // A bar covers nothing: no scroll padding is needed.
             expect(root().style.getPropertyValue('scroll-padding-top')).toBe('');
@@ -689,7 +692,7 @@ describe('startSecurityBanner', () => {
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     const flush = () => new Promise(resolve => {
@@ -697,8 +700,8 @@ describe('startSecurityBanner', () => {
     });
 
     test('asks the server again after a check or a settings change, every 15 minutes, and when the tab is shown again', async () => {
-        jest.useFakeTimers({doNotFake: ['setTimeout']});
-        const fetchImpl = jest.fn(() => response(answer()));
+        vi.useFakeTimers({toFake: FAKE_TIMERS_BUT_TIMEOUTS});
+        const fetchImpl = vi.fn(() => response(answer()));
         const stop = startSecurityBanner({t, fetchImpl});
         await flush();
         expect(fetchImpl).toHaveBeenCalledTimes(1);
@@ -708,7 +711,7 @@ describe('startSecurityBanner', () => {
         await flush();
         expect(fetchImpl).toHaveBeenCalledTimes(2);
 
-        jest.advanceTimersByTime(REFRESH_INTERVAL_MS);
+        vi.advanceTimersByTime(REFRESH_INTERVAL_MS);
         await flush();
         expect(fetchImpl).toHaveBeenCalledTimes(3);
         expect(REFRESH_INTERVAL_MS).toBe(15 * 60 * 1000);
@@ -719,7 +722,7 @@ describe('startSecurityBanner', () => {
         expect(fetchImpl).toHaveBeenCalledTimes(3);
         expect(VISIBILITY_MIN_INTERVAL_MS).toBe(30 * 1000);
 
-        jest.advanceTimersByTime(VISIBILITY_MIN_INTERVAL_MS);
+        vi.advanceTimersByTime(VISIBILITY_MIN_INTERVAL_MS);
         document.dispatchEvent(new Event('visibilitychange'));
         await flush();
         expect(fetchImpl).toHaveBeenCalledTimes(4);
@@ -727,14 +730,14 @@ describe('startSecurityBanner', () => {
         stop();
         expect(banner()).toBeNull();
         window.dispatchEvent(new CustomEvent(CHANGED_EVENT));
-        jest.advanceTimersByTime(REFRESH_INTERVAL_MS);
+        vi.advanceTimersByTime(REFRESH_INTERVAL_MS);
         await flush();
         expect(fetchImpl).toHaveBeenCalledTimes(4);
     });
 
     test('the tab shown again asks the server when the last request failed', async () => {
-        const debug = jest.spyOn(console, 'debug').mockImplementation(() => undefined);
-        const fetchImpl = jest.fn(() => Promise.reject(new Error('offline')));
+        const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+        const fetchImpl = vi.fn(() => Promise.reject(new Error('offline')));
         const stop = startSecurityBanner({t, fetchImpl});
         await flush();
 
@@ -747,7 +750,7 @@ describe('startSecurityBanner', () => {
     });
 
     test('is hidden while the Security updates page is open, and asked again when it closes', async () => {
-        const fetchImpl = jest.fn(() => response(answer()));
+        const fetchImpl = vi.fn(() => response(answer()));
         const stop = startSecurityBanner({t, fetchImpl});
         await flush();
         expect(banner()).not.toBeNull();
@@ -766,7 +769,7 @@ describe('startSecurityBanner', () => {
 
     test('an older answer arriving last does not override a newer one', async () => {
         let releaseFirst;
-        const fetchImpl = jest.fn()
+        const fetchImpl = vi.fn()
             .mockImplementationOnce(() => new Promise(resolve => {
                 releaseFirst = () => resolve({ok: true, json: () => Promise.resolve(answer({count: 1}))});
             }))
@@ -794,12 +797,12 @@ describe('banner robustness', () => {
         window.sessionStorage.clear();
         window.localStorage.clear();
         window.history.replaceState(null, '', '/ctx/jahia/jcontent');
-        debug = jest.spyOn(console, 'debug').mockImplementation(() => undefined);
+        debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
     });
 
     afterEach(() => {
         debug.mockRestore();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     const flush = () => new Promise(resolve => {
@@ -809,7 +812,7 @@ describe('banner robustness', () => {
     describe('test hook on <html>', () => {
         test('is pending while the request runs, and ready once the banner is shown', async () => {
             let release;
-            const fetchImpl = jest.fn(() => new Promise(resolve => {
+            const fetchImpl = vi.fn(() => new Promise(resolve => {
                 release = () => resolve({ok: true, json: () => Promise.resolve(answer())});
             }));
             const shown = show(fetchImpl);
@@ -826,7 +829,7 @@ describe('banner robustness', () => {
             ['hidden by the settings', () => show(fetchAnswering(answer({visible: false})))],
             ['not authorised', () => show(fetchAnswering({data: {jcr: {nodeByPath: {hasPermission: false}}, securityUpdates: null}}))],
             ['the page open', () => show(fetchAnswering(answer()), {isPageOpen: true})],
-            ['a failed request', () => show(jest.fn(() => Promise.reject(new Error('offline'))))]
+            ['a failed request', () => show(vi.fn(() => Promise.reject(new Error('offline'))))]
         ])('is ready once decided: %s', async (name, decide) => {
             await decide();
 
@@ -835,7 +838,7 @@ describe('banner robustness', () => {
         });
 
         test('is ready after Hide, and goes when the banner is stopped', async () => {
-            const stop = startSecurityBanner({t, fetchImpl: jest.fn(() => response(answer()))});
+            const stop = startSecurityBanner({t, fetchImpl: vi.fn(() => response(answer()))});
             await flush();
             await flush();
             expect(ready()).toBe('ready');
@@ -847,7 +850,7 @@ describe('banner robustness', () => {
         });
 
         test('is ready when the Security updates page opens', async () => {
-            const stop = startSecurityBanner({t, fetchImpl: jest.fn(() => new Promise(() => undefined))});
+            const stop = startSecurityBanner({t, fetchImpl: vi.fn(() => new Promise(() => undefined))});
             expect(ready()).toBe('pending');
 
             window.dispatchEvent(new CustomEvent(PAGE_EVENT, {detail: {isOpen: true}}));
@@ -861,7 +864,7 @@ describe('banner robustness', () => {
             await show(fetchAnswering(answer()));
             const element = banner();
 
-            expect(await show(jest.fn(() => Promise.reject(new Error('offline'))))).toBe(false);
+            expect(await show(vi.fn(() => Promise.reject(new Error('offline'))))).toBe(false);
             expect(await show(fetchAnswering({errors: [{message: 'Boom'}]}))).toBe(false);
 
             expect(banner()).toBe(element);
@@ -869,17 +872,17 @@ describe('banner robustness', () => {
         });
 
         test('a request without answer is abandoned after the timeout', async () => {
-            jest.useFakeTimers();
-            const fetchImpl = jest.fn((url, init) => new Promise((resolve, reject) => {
+            vi.useFakeTimers();
+            const fetchImpl = vi.fn((url, init) => new Promise((resolve, reject) => {
                 init.signal.addEventListener('abort', () => reject(new Error('aborted')));
             }));
-            const onFailed = jest.fn();
+            const onFailed = vi.fn();
             const shown = show(fetchImpl, {onFailed});
 
-            jest.advanceTimersByTime(REQUEST_TIMEOUT_MS - 1);
+            vi.advanceTimersByTime(REQUEST_TIMEOUT_MS - 1);
             await Promise.resolve();
             expect(onFailed).not.toHaveBeenCalled();
-            jest.advanceTimersByTime(1);
+            vi.advanceTimersByTime(1);
 
             expect(await shown).toBe(false);
             expect(onFailed).toHaveBeenCalledTimes(1);
@@ -887,8 +890,8 @@ describe('banner robustness', () => {
         });
 
         test('a failed refresh keeps the banner of the previous answer', async () => {
-            jest.useFakeTimers({doNotFake: ['setTimeout']});
-            const fetchImpl = jest.fn()
+            vi.useFakeTimers({toFake: FAKE_TIMERS_BUT_TIMEOUTS});
+            const fetchImpl = vi.fn()
                 .mockImplementationOnce(() => response(answer()))
                 .mockImplementationOnce(() => Promise.reject(new Error('restarting')))
                 .mockImplementation(() => response(answer({count: 4})));
@@ -903,63 +906,66 @@ describe('banner robustness', () => {
         });
 
         test('the retry runs once the delay has passed, and is cancelled by an answer', async () => {
-            jest.useFakeTimers();
-            const fetchImpl = jest.fn()
+            vi.useFakeTimers();
+            const fetchImpl = vi.fn()
                 .mockImplementationOnce(() => Promise.reject(new Error('restarting')))
                 .mockImplementation(() => response(answer({count: 4})));
             const stop = startSecurityBanner({t, fetchImpl});
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             expect(fetchImpl).toHaveBeenCalledTimes(1);
 
-            await jest.advanceTimersByTimeAsync(RETRY_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(RETRY_INTERVAL_MS);
             expect(fetchImpl).toHaveBeenCalledTimes(2);
             expect(banner().getAttribute('data-count')).toBe('4');
 
-            await jest.advanceTimersByTimeAsync(RETRY_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(RETRY_INTERVAL_MS);
             expect(fetchImpl).toHaveBeenCalledTimes(2);
             stop();
         });
 
         test('stopping cancels a planned retry', async () => {
-            jest.useFakeTimers();
-            const fetchImpl = jest.fn(() => Promise.reject(new Error('offline')));
+            vi.useFakeTimers();
+            const fetchImpl = vi.fn(() => Promise.reject(new Error('offline')));
             const stop = startSecurityBanner({t, fetchImpl});
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             stop();
 
-            await jest.advanceTimersByTimeAsync(RETRY_INTERVAL_MS);
+            await vi.advanceTimersByTimeAsync(RETRY_INTERVAL_MS);
             expect(fetchImpl).toHaveBeenCalledTimes(1);
         });
     });
 
     describe('timers', () => {
         test('a banner removed before its announcement leaves no pending timer', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             await show(fetchAnswering(answer()));
-            expect(jest.getTimerCount()).toBeGreaterThan(0);
+            // Under Vitest, jsdom shares the faked global setTimeout: run the storage event it plans on each
+            // localStorage write (delay 0), so that only the module's own timers are counted (Jest kept it real).
+            vi.advanceTimersByTime(0);
+            expect(vi.getTimerCount()).toBeGreaterThan(0);
 
             removeBanner();
-            expect(jest.getTimerCount()).toBe(0);
+            expect(vi.getTimerCount()).toBe(0);
         });
 
         test('stopping right after Hide cancels the pending feedback', async () => {
-            jest.useFakeTimers();
-            const stop = startSecurityBanner({t, fetchImpl: jest.fn(() => response(answer()))});
-            await jest.advanceTimersByTimeAsync(0);
+            vi.useFakeTimers();
+            const stop = startSecurityBanner({t, fetchImpl: vi.fn(() => response(answer()))});
+            await vi.advanceTimersByTimeAsync(0);
             dismissButton().click();
             stop();
 
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             expect(feedback().textContent).toBe('');
         });
 
         test('a new banner cancels the feedback of the previous one', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             await show(fetchAnswering(answer()));
             dismissButton().click();
             await show(fetchAnswering(answer({dismissalKeys: [...KEYS, 'jcontent|JSA-3']})));
 
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             expect(feedback().textContent).toBe('');
         });
     });
@@ -1032,18 +1038,18 @@ describe('banner robustness', () => {
         });
 
         test('the document style is written only when the scroll padding changes', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             await show(fetchAnswering(answer()));
             place(banner(), {top: 600, bottom: 700, left: 800, right: 1200});
-            const write = jest.spyOn(document.documentElement.style, 'setProperty');
+            const write = vi.spyOn(document.documentElement.style, 'setProperty');
 
             window.dispatchEvent(new Event('resize'));
-            jest.advanceTimersByTime(20);
+            vi.advanceTimersByTime(20);
             expect(write).toHaveBeenCalledTimes(1);
             window.dispatchEvent(new Event('resize'));
-            jest.advanceTimersByTime(20);
+            vi.advanceTimersByTime(20);
             document.dispatchEvent(new Event('scroll'));
-            jest.advanceTimersByTime(20);
+            vi.advanceTimersByTime(20);
 
             expect(write).toHaveBeenCalledTimes(1);
             write.mockRestore();

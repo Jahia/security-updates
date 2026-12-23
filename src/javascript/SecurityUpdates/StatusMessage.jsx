@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import {Information, Typography, Warning} from '@jahia/moonstone';
-import styles from './SecurityUpdates.scss';
+import styles from './SecurityUpdates.module.scss';
 
 /**
  * A status line in the style of the other Jahia administration pages: a Moonstone Information or Warning icon and

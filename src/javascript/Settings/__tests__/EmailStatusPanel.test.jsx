@@ -1,3 +1,4 @@
+import {vi} from 'vitest';
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {axe} from 'jest-axe';
 import {useMutation, useQuery} from '@apollo/client';
@@ -25,7 +26,7 @@ describe('EmailStatusPanel', () => {
 
     beforeEach(() => {
         useQuery.mockReturnValue(status());
-        send = jest.fn(() => Promise.resolve({data: {securityUpdates: {sendTestEmail: 'SENT'}}}));
+        send = vi.fn(() => Promise.resolve({data: {securityUpdates: {sendTestEmail: 'SENT'}}}));
         useMutation.mockReturnValue([send, {loading: false}]);
     });
 

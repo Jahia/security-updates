@@ -1,3 +1,4 @@
+import {vi} from 'vitest';
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import {renderToStaticMarkup} from 'react-dom/server.node';
 import {axe} from 'jest-axe';
@@ -5,8 +6,8 @@ import {useMutation, useQuery} from '@apollo/client';
 import {SecurityUpdates} from '../SecurityUpdates';
 import {CHANGED_EVENT, JAHIA_UPGRADE_URL, PAGE_EVENT} from '../../common/constants';
 
-const mockSettingsForm = jest.fn(() => <section aria-label="settings"/>);
-jest.mock('../../Settings/SettingsForm', () => ({SettingsForm: props => mockSettingsForm(props)}));
+const mockSettingsForm = vi.fn(() => <section aria-label="settings"/>);
+vi.mock('../../Settings/SettingsForm', () => ({SettingsForm: props => mockSettingsForm(props)}));
 
 const advisory = (id, url, extra = {}) => ({id, title: `Title ${id}`, url, cves: ['CVE-2026-1234'], severity: 'HIGH', storeHost: 'store.jahia.com', ...extra});
 
@@ -45,15 +46,15 @@ describe('SecurityUpdates page', () => {
     const mockReport = (r, banner) => useQuery.mockReturnValue({...answer(r, banner), loading: false, error: undefined, refetch});
 
     beforeEach(() => {
-        refetch = jest.fn(() => Promise.resolve(answer(report())));
-        refresh = jest.fn(() => Promise.resolve({data: {securityUpdates: {refresh: report({inProgress: true})}}}));
+        refetch = vi.fn(() => Promise.resolve(answer(report())));
+        refresh = vi.fn(() => Promise.resolve({data: {securityUpdates: {refresh: report({inProgress: true})}}}));
         useMutation.mockReturnValue([refresh, {loading: false}]);
         window.contextJsParameters = {contextPath: ''};
         window.history.replaceState(null, '', '/');
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     const status = () => screen.getByTestId('security-updates-status');
@@ -267,7 +268,7 @@ describe('SecurityUpdates page', () => {
 
         test('the same problem twice is listed twice without key clashes', () => {
             const error = {storeUrl: 'https://a.example', kind: 'UNAVAILABLE', detail: 'TIMEOUT', message: 'x'};
-            const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
             mockReport(report({status: 'UNAVAILABLE', errors: [error, error]}));
             render(<SecurityUpdates/>);
             expect(within(screen.getByRole('list', {name: 'page.errors.title'})).getAllByRole('listitem')).toHaveLength(2);
@@ -506,8 +507,8 @@ describe('SecurityUpdates page', () => {
         const button = () => screen.getByRole('button', {name: /page\.(refresh|checking)/});
 
         test('starts a check, shows it is busy, polls the report until the check ends, then announces it', async () => {
-            jest.useFakeTimers();
-            const changed = jest.fn();
+            vi.useFakeTimers();
+            const changed = vi.fn();
             window.addEventListener(CHANGED_EVENT, changed);
             refetch
                 .mockImplementationOnce(() => Promise.resolve(answer(report({inProgress: true}))))
@@ -528,11 +529,11 @@ describe('SecurityUpdates page', () => {
             expect(within(status()).getByTestId('security-updates-checking')).toBeInTheDocument();
             expect(screen.getAllByText('page.refreshing')).toHaveLength(1);
 
-            await act(() => jest.advanceTimersByTimeAsync(2000));
+            await act(() => vi.advanceTimersByTimeAsync(2000));
             expect(refetch).toHaveBeenCalledTimes(1);
             expect(status()).toHaveTextContent('page.refreshing');
 
-            await act(() => jest.advanceTimersByTimeAsync(2000));
+            await act(() => vi.advanceTimersByTimeAsync(2000));
             expect(refetch).toHaveBeenCalledTimes(2);
             expect(status()).toHaveTextContent('page.refreshed {result=page.empty}');
             expect(screen.queryByTestId('security-updates-checking')).toBeNull();
@@ -558,7 +559,7 @@ describe('SecurityUpdates page', () => {
         });
 
         test('the outcome says how many components need an update', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             refetch.mockImplementation(() => Promise.resolve(answer(report({findings: [finding('a', 'HIGH'), finding('b', 'LOW'), finding('a', 'LOW', 'OWNER_REPORTED')]}))));
             mockReport(report());
             render(<SecurityUpdates/>);
@@ -566,13 +567,13 @@ describe('SecurityUpdates page', () => {
             await act(async () => {
                 fireEvent.click(button());
             });
-            await act(() => jest.advanceTimersByTimeAsync(2000));
+            await act(() => vi.advanceTimersByTimeAsync(2000));
 
             expect(status()).toHaveTextContent('page.refreshed {result=page.summary.other {n=2}}');
         });
 
         test('the outcome of a check without findings that is not complete says so (stale here, with its date)', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             refetch.mockImplementation(() => Promise.resolve(answer(report({status: 'PARTIAL', stale: true, lastSuccess: null}))));
             mockReport(report());
             render(<SecurityUpdates/>);
@@ -580,7 +581,7 @@ describe('SecurityUpdates page', () => {
             await act(async () => {
                 fireEvent.click(button());
             });
-            await act(() => jest.advanceTimersByTimeAsync(2000));
+            await act(() => vi.advanceTimersByTimeAsync(2000));
 
             expect(status()).toHaveTextContent('page.refreshed {result=page.status.STALE {date=page.never}}');
         });
@@ -633,7 +634,7 @@ describe('SecurityUpdates page', () => {
         });
 
         test('a check that already ended, whose new report cannot be read, is reported as a failure', async () => {
-            const changed = jest.fn();
+            const changed = vi.fn();
             window.addEventListener(CHANGED_EVENT, changed);
             refetch.mockImplementation(() => Promise.reject(new Error('offline')));
             refresh.mockImplementation(() => Promise.resolve({data: {securityUpdates: {refresh: report({checkedAt: '2026-11-13T12:00:00Z'})}}}));
@@ -651,7 +652,7 @@ describe('SecurityUpdates page', () => {
         });
 
         test('three failed polls in a row stop the check and say it failed, instead of running until "slow"', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             refetch.mockImplementation(() => Promise.reject(new Error('server down')));
             mockReport(report());
             render(<SecurityUpdates/>);
@@ -659,20 +660,20 @@ describe('SecurityUpdates page', () => {
             await act(async () => {
                 fireEvent.click(button());
             });
-            await act(() => jest.advanceTimersByTimeAsync(4000));
+            await act(() => vi.advanceTimersByTimeAsync(4000));
             expect(button()).toHaveTextContent('page.checking');
 
-            await act(() => jest.advanceTimersByTimeAsync(2000));
+            await act(() => vi.advanceTimersByTimeAsync(2000));
             expect(refetch).toHaveBeenCalledTimes(3);
             expect(status()).toHaveTextContent('page.refreshError');
             expect(button()).toHaveTextContent('page.refresh');
 
-            await act(() => jest.advanceTimersByTimeAsync(10000));
+            await act(() => vi.advanceTimersByTimeAsync(10000));
             expect(refetch).toHaveBeenCalledTimes(3);
         });
 
         test('failures that are not in a row, or an answer without a report, do not stop the check', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const running = () => Promise.resolve(answer(report({inProgress: true})));
             const failing = () => Promise.reject(new Error('blip'));
             refetch
@@ -688,14 +689,14 @@ describe('SecurityUpdates page', () => {
             await act(async () => {
                 fireEvent.click(button());
             });
-            await act(() => jest.advanceTimersByTimeAsync(12000));
+            await act(() => vi.advanceTimersByTimeAsync(12000));
 
             expect(refetch).toHaveBeenCalledTimes(6);
             expect(status()).toHaveTextContent('page.refreshed {result=page.empty}');
         });
 
         test('failed polls at the end of the polling time give the "slow" message', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             refetch.mockImplementation(() => (refetch.mock.calls.length % 2 === 0 ?
                 Promise.reject(new Error('blip')) :
                 Promise.resolve(answer(report({inProgress: true})))));
@@ -705,14 +706,14 @@ describe('SecurityUpdates page', () => {
             await act(async () => {
                 fireEvent.click(button());
             });
-            await act(() => jest.advanceTimersByTimeAsync(4 * 60 * 1000));
+            await act(() => vi.advanceTimersByTimeAsync(4 * 60 * 1000));
 
             expect(refetch).toHaveBeenCalledTimes(90);
             expect(status()).toHaveTextContent('page.refreshSlow');
         });
 
         test('a poll that fails is retried', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             refetch
                 .mockImplementationOnce(() => Promise.reject(new Error('offline')))
                 .mockImplementationOnce(() => Promise.resolve(answer(report())));
@@ -722,7 +723,7 @@ describe('SecurityUpdates page', () => {
             await act(async () => {
                 fireEvent.click(button());
             });
-            await act(() => jest.advanceTimersByTimeAsync(4000));
+            await act(() => vi.advanceTimersByTimeAsync(4000));
 
             expect(refetch).toHaveBeenCalledTimes(2);
             expect(status()).toHaveTextContent('page.refreshed {result=page.empty}');
@@ -770,7 +771,7 @@ describe('SecurityUpdates page', () => {
         });
 
         test('stops polling after about three minutes and says how to see the results', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             refetch.mockImplementation(() => Promise.resolve(answer(report({inProgress: true}))));
             mockReport(report());
             render(<SecurityUpdates/>);
@@ -778,7 +779,7 @@ describe('SecurityUpdates page', () => {
             await act(async () => {
                 fireEvent.click(button());
             });
-            await act(() => jest.advanceTimersByTimeAsync(4 * 60 * 1000));
+            await act(() => vi.advanceTimersByTimeAsync(4 * 60 * 1000));
 
             expect(refetch.mock.calls.length).toBeLessThanOrEqual(91);
             expect(status()).toHaveTextContent('page.refreshSlow');
@@ -786,22 +787,22 @@ describe('SecurityUpdates page', () => {
         });
 
         test('a check already running when the page opens is followed too', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             mockReport(report({inProgress: true}));
             render(<SecurityUpdates/>);
 
             expect(screen.getByText('page.running')).toBeInTheDocument();
-            await act(() => jest.advanceTimersByTimeAsync(2000));
+            await act(() => vi.advanceTimersByTimeAsync(2000));
             expect(refetch).toHaveBeenCalled();
         });
 
         test('polling stops when the page closes', async () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             refetch.mockImplementation(() => Promise.resolve(answer(report({inProgress: true}))));
             mockReport(report({inProgress: true}));
             const {unmount} = render(<SecurityUpdates/>);
             unmount();
-            await act(() => jest.advanceTimersByTimeAsync(10000));
+            await act(() => vi.advanceTimersByTimeAsync(10000));
             expect(refetch).not.toHaveBeenCalled();
         });
     });
@@ -816,7 +817,7 @@ describe('SecurityUpdates page', () => {
     });
 
     test('tells the banner when the page opens and closes', () => {
-        const listener = jest.fn();
+        const listener = vi.fn();
         window.addEventListener(PAGE_EVENT, listener);
         mockReport(report());
         const {unmount} = render(<SecurityUpdates/>);

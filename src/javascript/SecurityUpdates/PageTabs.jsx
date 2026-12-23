@@ -2,7 +2,7 @@ import {useCallback, useState} from 'react';
 import PropTypes from 'prop-types';
 import {useTranslation} from 'react-i18next';
 import {Tab, TabItem} from '@jahia/moonstone';
-import styles from './SecurityUpdates.scss';
+import styles from './SecurityUpdates.module.scss';
 import {NS} from '../common/constants';
 
 /** The tabs of the page, in order: the results of the last check, then the settings. */

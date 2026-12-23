@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import PropTypes from 'prop-types';
 import {useTranslation} from 'react-i18next';
 import {Button, Typography} from '@jahia/moonstone';
-import styles from './SettingsForm.scss';
+import styles from './SettingsForm.module.scss';
 import {DEFAULT_BANNER_BACKGROUND, DEFAULT_BANNER_TEXT, NS} from '../common/constants';
 import {values} from '../common/i18n';
 import {contrastRatio, formatRatio, MIN_CONTRAST, normalizeHex} from './colorUtils';
