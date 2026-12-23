@@ -11,7 +11,7 @@ fix security issues, from the Jahia Store security feed. Admin UI at
 - **Parent**: `org.jahia.modules:jahia-modules:8.2.3.11` (gives `Jahia-Required-Version: 8.2.3.11`), Java 11
   source level (no records, no pattern-matching `instanceof`), `jahia-module-type` system, no module signature
 - **Java package**: `org.jahia.community.securityupdates` (`model`, `matching`, `feed`, `service`, `graphql`)
-- **jahia-depends**: `serverSettings,graphql-dxm-provider`
+- **jahia-depends**: `serverSettings,graphql-dxm-provider,app-shell=4.1`
 - **Permissions**: `adminTemplates` reads (report, banner, settings, email, refresh) and gates the admin route;
   `admin` (server administrators) writes (`updateSettings`, `resetSettings`, `sendTestEmail`, `canEdit`) and sees
   the email recipient. In Jahia's tree
@@ -124,11 +124,11 @@ Error kinds and details: `model.StoreErrorKind`, `model.StoreErrorDetail`; the R
   `Switch`, `Input`, `Textarea`, `Button` (`color="accent"` for the main action; there is no `primary` variant),
   `Typography`, `Dialog` (reset confirmation), `Loader`. Controls use native `<label htmlFor>`; our own
   help/error Typography carry ids. Severity and dismiss policy are native selects (Moonstone's Dropdown names
-  its listbox after the selected value). SCSS is layout only, on Moonstone CSS variables. The Jest double
-  `__mocks__/jahiaMoonstone.js` mirrors the real markup and marks each component with `data-moonstone`.
+  its listbox after the selected value). SCSS is layout only, on Moonstone CSS variables. The test double
+  `__mocks__/jahiaMoonstone.jsx` mirrors the real markup and marks each component with `data-moonstone`.
   Residual: Moonstone accent and danger buttons (white text) may not reach 7:1.
   Moonstone's `TableHeadCell`/`TableBodyCell` wrap their content in a `Typography isNowrap` (ellipsis, overflow hidden):
-  `SecurityUpdates.scss` overrides it in the findings table (`.table :is(td, th) [class*='moonstone-nowrap']`), so cell
+  `SecurityUpdates.module.scss` overrides it in the findings table (`.table :is(td, th) [class*='moonstone-nowrap']`), so cell
   text wraps and the row grows; it also stops the cells scrolling (Moonstone's `overflow-y: auto`) and lets chips grow
   with their label (Moonstone's chips are 16px high). e2e `03` checks at 900px wide that no cell text is cut, no cell
   scrolls and every chip holds its label.
@@ -150,33 +150,30 @@ Error kinds and details: `model.StoreErrorKind`, `model.StoreErrorDetail`; the R
 - Locales: `src/main/resources/javascript/locales/{en,fr}.json` (same keys and placeholders, checked by a test).
   French says "bandeau" for the banner and "bulletin" for an advisory.
 - Feed text is untrusted: React text only, links only for `https://` URLs.
-- webpack builds in production mode by default with `hidden-source-map`; the maps are not referenced by the bundles and `pom.xml` leaves them out of the jar; `yarn watch` uses development.
+- Vite (`vite.config.ts`, `@jahia/vite-federation-plugin`) builds minified, with hidden source maps: the maps are not referenced by the bundles and `pom.xml` leaves them out of the jar; `yarn watch` builds unminified.
 
 ## Build
 
 ```bash
 mvn -B clean install     # use a JDK 11 or 17 as JAVA_HOME
-PATH="$PWD/node:$PATH" node/yarn/dist/bin/yarn lint     # Yarn 1 installed by the frontend-maven-plugin
+PATH="$PWD/node:$PATH" node/yarn/dist/bin/yarn lint     # runs the Yarn 4 of .yarn/releases
 PATH="$PWD/node:$PATH" node/yarn/dist/bin/yarn test
 ```
 
 Maven installs Node 22.20.0 and Yarn 1.22.22 under `node/` during `generate-resources`, then runs
-`yarn build:production` (lint, jest, webpack) in the same phase, before the Java compile and the Java tests: a
-lint error fails the build. The bundled Yarn runs the `node`
-found on `PATH`, so put `./node` first. `./node` exists after the first Maven build. Never use a global Yarn or
-Corepack: Yarn Berry rewrites the v1 `yarn.lock`. The root `.yarnrc.yml` (`nodeLinker: node-modules`) is a Yarn Berry
-file that is still committed. `package.json` has no `packageManager` field. Yarn 1 ignores the file; it only
-matters if a Corepack Yarn runs in this directory.
+`yarn build:production` (lint, vitest, vite build) in the same phase, before the Java compile and the Java tests: a
+lint error fails the build. The bundled Yarn 1 hands over to the Yarn 4 release committed in `.yarn/releases`
+(`yarnPath` in `.yarnrc.yml`, with `nodeLinker: node-modules`), and runs the `node` found on `PATH`, so put `./node`
+first. `./node` exists after the first Maven build. Any other Yarn also runs the committed release.
 
-Release: the SBOM of the bundle (`javascript/apps/bom/`, `.well-known/sbom`, made by `@cyclonedx/webpack-plugin` in a
+Release: the SBOM of the bundle (`javascript/apps/bom/`, `.well-known/sbom`, made by `rollup-plugin-sbom` in a
 production build) names the root component from `package.json`, and `release:prepare` changes only the pom. So the
 pull request that dates the changelog also sets the `package.json` version to the release version (`X.Y.Z`), and
-the first commit after the release sets it to the next SNAPSHOT (`yarn sync-pom`). The plugin's
-`rootComponentVersion` is not a way out: it is read only with `rootComponentAutodetect: false`, which drops the
-author, licence, purl and links of the root component.
+the first commit after the release sets it to the next SNAPSHOT (`yarn sync-pom`). `rollup-plugin-sbom`
+detects the root component from `package.json`.
 
 CI (`.github/workflows/on-merge.yml`, on each push to `main`): builds with `jahia/jahia-modules-action`, then merges
-every `*.cdx.json` and `*bom.json` of the uploaded `target/` (the Maven BOM and the webpack BOM) and sends it to
+every `*.cdx.json` and `*bom.json` of the uploaded `target/` (the Maven BOM and the Vite BOM) and sends it to
 Dependency-Track. The workflow grants no permission at workflow level (SonarQube `githubactions:S8264`), only
 `contents: read` per job. Actions are pinned by commit SHA (Dependabot `github-actions` updates them), and
 `cyclonedx/cyclonedx-cli` by digest (update the digest by hand with its tag). The sub-actions that
@@ -186,7 +183,7 @@ Dependency-Track. The workflow grants no permission at workflow level (SonarQube
 
 - Java unit tests: `src/test/java` (JUnit 5, AssertJ, Mockito 4); JaCoCo report in `target/site/jacoco`.
   `SecurityUpdatesSchemaTest` validates the UI GraphQL documents against the generated schema.
-- Jest: `src/javascript/**/__tests__` (including jest-axe).
+- Vitest: `src/javascript/**/__tests__` (including jest-axe), configured in `vite.config.ts`.
 - `-Dtest=Class` skips `@Nested` classes with this Surefire version: use `-Dtest='Class*'`.
 - Cypress (Docker): `tests/` (the `@jahia/cypress` layout), against the `storefixture` nginx service (files in
   `tests/storefixture/contents/`). The fixture store is served over https with a certificate that Jahia trusts
