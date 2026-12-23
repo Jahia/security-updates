@@ -1,6 +1,6 @@
 # security-updates
 
-Jahia 8.2.2.0+ OSGi module that lists the installed components (Jahia core and modules) having updates that
+Jahia 8.2.3.11+ OSGi module that lists the installed components (Jahia core and modules) having updates that
 fix security issues, from the Jahia Store security feed. Admin UI at
 `/jahia/administration/securityUpdates` (Server settings > System components). User documentation is in
 `README.md`; this file holds the internals.
@@ -8,7 +8,7 @@ fix security issues, from the Jahia Store security feed. Admin UI at
 ## Key Facts
 
 - **groupId:artifactId**: `org.jahia.community:security-updates` | **version**: `1.2.1-SNAPSHOT`
-- **Parent**: `org.jahia.modules:jahia-modules:8.2.2.0` (gives `Jahia-Required-Version: 8.2.2.0`), Java 11
+- **Parent**: `org.jahia.modules:jahia-modules:8.2.3.11` (gives `Jahia-Required-Version: 8.2.3.11`), Java 11
   source level (no records, no pattern-matching `instanceof`), `jahia-module-type` system, no module signature
 - **Java package**: `org.jahia.community.securityupdates` (`model`, `matching`, `feed`, `service`, `graphql`)
 - **jahia-depends**: `serverSettings,graphql-dxm-provider`
@@ -20,9 +20,9 @@ fix security issues, from the Jahia Store security feed. Admin UI at
   constants in `graphql.Permissions`; there is no `src/main/import`.
 - **Config PID**: `org.jahia.community.securityupdates` (default file in
   `src/main/resources/META-INF/configurations/`, first line `# default configuration - won't be overridden`)
-- Compiled against the Jahia 8.2.2.0 API, so a class or method added later fails the build (httpclient5/httpcore5
-  are 5.1.3 there: no `Timeout.of(Duration)`, no `DnsResolver.resolve(host, port)`). Code that needs a newer API
-  detects it at runtime by name, as `JahiaHttpFetcher.JAHIA_SCREENING_CLASS` and `StoreClient.JAHIA_SSRF_BLOCKED`.
+- Compiled against the Jahia 8.2.3.11 API (the parent, and the minimum Jahia since 1.2.1). Until 1.2.0 the module
+  compiled against 8.2.2.0 and detected the newer APIs at runtime by name, as `JahiaHttpFetcher.JAHIA_SCREENING_CLASS`
+  and `StoreClient.JAHIA_SSRF_BLOCKED`; that code is still there, and on 8.2.3.11 it always finds them.
 - Outbound HTTP: SSRF screening (`jahia.httpClient.blockInternalAddresses`, `false` when absent, and Jahia ships
   it `false`). From Jahia 8.2.3.6 (`SsrfProtectionDnsResolver` present) always `HttpClientService.getHttpClient(url)`,
   which screens at connect time. Before 8.2.3.6 with the screening off, the same. Before 8.2.3.6 with it on: a
@@ -238,6 +238,6 @@ Dependency-Track. The workflow grants no permission at workflow level (SonarQube
 - `HttpClientService` in Jahia core builds its pools with the default `Http1Config`: header size and count are not bounded, so the size limits cover bodies only. The module keeps Jahia's client whenever it can (proxy settings, and Jahia's screening from 8.2.3.6); its own client, used only before 8.2.3.6 with the screening on, has the same default.
 - The security email goes only to the address of Jahia's mail service (never to an address from a setting). Before
   8.2.3.8 it is the legacy Server settings > Mail server "to"; from 8.2.3.8 and on 8.2.4 the mail-service module sends
-  it to its `default.recipient`. The module compiles against 8.2.2.0, where `MailService` is not deprecated yet; the legacy API is the same there.
+  it to its `default.recipient`. The module compiles against 8.2.3.11; the legacy `MailService` API is the same there.
 - Not done (known): `SecurityMatcher.toFinding` is long; no node id in the report; the report is not persisted;
   the `settings` query shows values after the lenient reading.

@@ -17,7 +17,7 @@ CVEs).
 
 | Need | Value |
 |---|---|
-| Jahia | 8.2.2.0 or later (`Jahia-Required-Version` in the module manifest, from the `jahia-modules` parent in `pom.xml`) |
+| Jahia | 8.2.3.11 or later (`Jahia-Required-Version` in the module manifest, from the `jahia-modules` parent in `pom.xml`) |
 | Modules | `serverSettings` and `graphql-dxm-provider` (`Jahia-Depends`), both part of a standard Jahia |
 | Network | Outbound HTTPS from every Jahia node to the stores (on a standard Jahia, `store.jahia.com`, the store of the module manager), through the Jahia proxy settings if any |
 | To see the page, the banner and the report | The `adminTemplates` permission (the permission that gives access to module management) |
