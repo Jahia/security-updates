@@ -1,13 +1,14 @@
+import {vi} from 'vitest';
 import {registry} from '@jahia/ui-extender';
 import i18next from 'i18next';
 import registerRoute from '../SecurityUpdates/register';
 import {startSecurityBanner} from '../Banner/securityBanner';
 import init from '../init';
 
-jest.mock('@jahia/ui-extender', () => ({registry: {add: jest.fn()}}));
-jest.mock('i18next', () => ({loadNamespaces: jest.fn(), getFixedT: jest.fn(() => key => key), language: 'fr'}));
-jest.mock('../SecurityUpdates/register', () => jest.fn());
-jest.mock('../Banner/securityBanner', () => ({startSecurityBanner: jest.fn()}));
+vi.mock('@jahia/ui-extender', () => ({registry: {add: vi.fn()}}));
+vi.mock('i18next', () => ({default: {loadNamespaces: vi.fn(), getFixedT: vi.fn(() => key => key), language: 'fr'}}));
+vi.mock('../SecurityUpdates/register', () => ({default: vi.fn()}));
+vi.mock('../Banner/securityBanner', () => ({startSecurityBanner: vi.fn()}));
 
 const callback = () => {
     init();
@@ -18,8 +19,8 @@ describe('init', () => {
     let warn;
 
     beforeEach(() => {
-        jest.clearAllMocks();
-        warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.clearAllMocks();
+        warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     });
 
     afterEach(() => {

@@ -17,7 +17,7 @@ CVEs).
 
 | Need | Value |
 |---|---|
-| Jahia | 8.2.2.0 or later (`Jahia-Required-Version` in the module manifest, from the `jahia-modules` parent in `pom.xml`) |
+| Jahia | 8.2.3.11 or later (`Jahia-Required-Version` in the module manifest, from the `jahia-modules` parent in `pom.xml`) |
 | Modules | `serverSettings` and `graphql-dxm-provider` (`Jahia-Depends`), both part of a standard Jahia |
 | Network | Outbound HTTPS from every Jahia node to the stores (on a standard Jahia, `store.jahia.com`, the store of the module manager), through the Jahia proxy settings if any |
 | To see the page, the banner and the report | The `adminTemplates` permission (the permission that gives access to module management) |
@@ -772,24 +772,24 @@ when both the feed and the module give one.
 ## Build
 
 ```bash
-mvn clean install        # frontend first (yarn lint, jest, webpack, in generate-resources), then Java compile, tests, package
+mvn clean install        # frontend first (yarn lint, vitest, vite build, in generate-resources), then Java compile, tests, package
 ```
 
-Maven installs Node 22.20.0 and Yarn 1.22.22 under `node/` (frontend-maven-plugin) and runs the frontend
-build with them. To run a frontend command yourself, after the first Maven build, use that Yarn with that
+Maven installs Node 22.20.0 and Yarn 1.22.22 under `node/` (frontend-maven-plugin); that Yarn 1 hands over to
+the Yarn 4 release committed in `.yarn/releases` (`yarnPath` in `.yarnrc.yml`), which runs the frontend build. To run a frontend command yourself, after the first Maven build, use that Yarn with that
 Node first on the path:
 
 ```bash
 PATH="$PWD/node:$PATH" node/yarn/dist/bin/yarn lint     # or test, build:production
 ```
 
-Do not use a global Yarn or Corepack: a Yarn Berry rewrites the Yarn 1 `yarn.lock`. Java 11 source
+Any Yarn works: it runs the committed Yarn 4 release. Java 11 source
 level; build with a JDK 11 or 17.
 
 ## Tests
 
 - Java: JUnit 5, AssertJ, Mockito (`src/test/java`), coverage report in `target/site/jacoco`.
-- JavaScript: Jest and Testing Library (`src/javascript/**/__tests__`), including accessibility checks.
+- JavaScript: Vitest and Testing Library (`src/javascript/**/__tests__`), including accessibility checks (jest-axe).
 - End to end: Cypress against a Jahia in Docker, in `tests/`. It needs Docker and Node (`npx`). On a fresh
   clone:
   1. Build the module: `mvn clean install` (the harness copies `target/*-SNAPSHOT.jar`).

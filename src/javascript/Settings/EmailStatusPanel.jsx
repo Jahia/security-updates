@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import {useMutation, useQuery} from '@apollo/client';
 import {useTranslation} from 'react-i18next';
 import {Button, Typography} from '@jahia/moonstone';
-import styles from './SettingsForm.scss';
+import styles from './SettingsForm.module.scss';
 import {GET_EMAIL_STATUS, SEND_TEST_EMAIL} from './Settings.gql';
 import {StatusMessage} from '../SecurityUpdates/StatusMessage';
 import {formatDateTime} from '../SecurityUpdates/securityUpdatesUtils';

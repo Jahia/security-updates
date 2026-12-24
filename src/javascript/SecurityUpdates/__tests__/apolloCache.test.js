@@ -1,13 +1,13 @@
 // The real Apollo Client (not the double of the other tests), with a cache set up like the Jahia UI's: no type policy
 // for the module's types (app-shell src/javascript/apollo/client.js only has policies for JCR types). It shows why the
 // page's queries stay out of the cache, and checks what the page relies on instead.
+import {vi} from 'vitest';
+import {ApolloClient, ApolloLink, InMemoryCache, Observable} from '@apollo/client/core';
 import {GET_SECURITY_REPORT} from '../SecurityUpdates.gql';
 import {GET_SETTINGS} from '../../Settings/Settings.gql';
 import {QUERY_FETCH_POLICY} from '../../common/constants';
 
-jest.mock('@apollo/client', () => jest.requireActual('@apollo/client/core'));
-
-const {ApolloClient, ApolloLink, InMemoryCache, Observable} = jest.requireActual('@apollo/client/core');
+vi.mock('@apollo/client', () => vi.importActual('@apollo/client/core'));
 
 const reportOf = checkedAt => ({
     __typename: 'SecurityUpdatesReport',
@@ -53,7 +53,7 @@ const clientAnswering = () => {
 
 describe('Apollo cache and Query.securityUpdates', () => {
     test('written to the cache, the settings answer replaces the report under Query.securityUpdates (why the page does not cache)', async () => {
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const client = clientAnswering();
 
         await client.query({query: GET_SECURITY_REPORT, fetchPolicy: 'network-only'});

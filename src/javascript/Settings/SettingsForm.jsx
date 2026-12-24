@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import {useMutation, useQuery} from '@apollo/client';
 import {useTranslation} from 'react-i18next';
 import {Button, Loader, Typography} from '@jahia/moonstone';
-import styles from './SettingsForm.scss';
+import styles from './SettingsForm.module.scss';
 import {GET_SETTINGS, RESET_SETTINGS, UPDATE_SETTINGS} from './Settings.gql';
 import {FIELDS, fromSettings, restartsSchedule, toInput} from './settingsValues';
 import {contrastRatio, formatRatio} from './colorUtils';

@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import {useTranslation} from 'react-i18next';
 import {Chip, Table, TableBody, TableBodyCell, TableHead, TableHeadCell, TableRow, Typography, Warning} from '@jahia/moonstone';
-import styles from './SecurityUpdates.scss';
+import styles from './SecurityUpdates.module.scss';
 import {JAHIA_UPGRADE_URL, NS} from '../common/constants';
 import {values} from '../common/i18n';
 import {adminUrl} from './securityUpdatesUtils';

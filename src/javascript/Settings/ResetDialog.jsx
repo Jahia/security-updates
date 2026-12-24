@@ -2,7 +2,7 @@ import {useEffect, useRef} from 'react';
 import PropTypes from 'prop-types';
 import {useTranslation} from 'react-i18next';
 import {Button, Modal, ModalBody, ModalFooter, ModalHeader, Typography} from '@jahia/moonstone';
-import styles from './SettingsForm.scss';
+import styles from './SettingsForm.module.scss';
 import {NS} from '../common/constants';
 
 const TITLE_ID = 'security-updates-reset-title';

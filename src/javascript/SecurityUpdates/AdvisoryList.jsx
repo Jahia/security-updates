@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import {useTranslation} from 'react-i18next';
 import {OpenInNew, Typography} from '@jahia/moonstone';
-import styles from './SecurityUpdates.scss';
+import styles from './SecurityUpdates.module.scss';
 import {NS} from '../common/constants';
 import {values} from '../common/i18n';
 import {safeHttpsUrl} from './securityUpdatesUtils';

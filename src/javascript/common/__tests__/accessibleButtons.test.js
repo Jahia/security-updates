@@ -8,7 +8,7 @@ import path from 'path';
 import * as sass from 'sass';
 import {contrastRatio} from '../../Settings/colorUtils';
 
-const STYLESHEETS = ['SecurityUpdates/SecurityUpdates.scss', 'Settings/SettingsForm.scss'];
+const STYLESHEETS = ['SecurityUpdates/SecurityUpdates.module.scss', 'Settings/SettingsForm.module.scss'];
 const PAGE_BACKGROUND = '#FFFFFF';
 
 const rules = css => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({

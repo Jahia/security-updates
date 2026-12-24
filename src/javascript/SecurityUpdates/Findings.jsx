@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import {useTranslation} from 'react-i18next';
 import {RadioGroup, RadioItem, Typography} from '@jahia/moonstone';
 import {Trans} from 'react-i18next';
-import styles from './SecurityUpdates.scss';
+import styles from './SecurityUpdates.module.scss';
 import {JAHIA_UPGRADE_URL, NS, THRESHOLD_SEVERITIES} from '../common/constants';
 import {pluralKey, values} from '../common/i18n';
 import {adminUrl, filterFindings} from './securityUpdatesUtils';

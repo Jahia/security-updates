@@ -1,3 +1,4 @@
+import {vi} from 'vitest';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {axe} from 'jest-axe';
 import {useMutation, useQuery} from '@apollo/client';
@@ -25,7 +26,7 @@ const settings = {
     canEdit: true
 };
 
-const loaded = (values = settings) => ({data: {securityUpdates: {settings: values}}, loading: false, error: undefined, refetch: jest.fn()});
+const loaded = (values = settings) => ({data: {securityUpdates: {settings: values}}, loading: false, error: undefined, refetch: vi.fn()});
 
 describe('SettingsForm', () => {
     let update;
@@ -33,13 +34,13 @@ describe('SettingsForm', () => {
 
     beforeEach(() => {
         useQuery.mockReturnValue(loaded());
-        update = jest.fn(() => Promise.resolve({data: {securityUpdates: {updateSettings: {ok: true, errors: [], settings}}}}));
-        reset = jest.fn(() => Promise.resolve({data: {securityUpdates: {resetSettings: {ok: true, errors: [], settings}}}}));
+        update = vi.fn(() => Promise.resolve({data: {securityUpdates: {updateSettings: {ok: true, errors: [], settings}}}}));
+        reset = vi.fn(() => Promise.resolve({data: {securityUpdates: {resetSettings: {ok: true, errors: [], settings}}}}));
         useMutation.mockImplementation(doc => [String(doc).includes('resetSettings') ? reset : update, {loading: false}]);
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     const section = () => screen.getByRole('region', {name: 'settings.title'});
@@ -223,7 +224,7 @@ describe('SettingsForm', () => {
         });
 
         test('the verdict is not live on every key; only a change between pass and fail is announced, after a pause', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             render(<SettingsForm/>);
             const live = screen.getByTestId('security-updates-contrast-status');
             expect(screen.getByTestId('security-updates-contrast')).not.toHaveAttribute('aria-live');
@@ -232,22 +233,22 @@ describe('SettingsForm', () => {
             fireEvent.change(field('bannerTextColor'), {target: {value: '#333'}});
             fireEvent.change(field('bannerTextColor'), {target: {value: '#333333'}});
             expect(live).toBeEmptyDOMElement();
-            act(() => jest.advanceTimersByTime(1000));
+            act(() => vi.advanceTimersByTime(1000));
             expect(live).toHaveTextContent('settings.preview.announceFail');
 
             fireEvent.change(field('bannerTextColor'), {target: {value: '#333334'}});
-            act(() => jest.advanceTimersByTime(1000));
+            act(() => vi.advanceTimersByTime(1000));
             expect(live).toHaveTextContent('settings.preview.announceFail');
 
             fireEvent.change(field('bannerTextColor'), {target: {value: '#FFFFFF'}});
-            act(() => jest.advanceTimersByTime(1000));
+            act(() => vi.advanceTimersByTime(1000));
             expect(live).toHaveTextContent('settings.preview.announcePass');
         });
     });
 
     describe('save', () => {
         test('sends every field, typed, shows the saved values without asking the server again, and tells the banner', async () => {
-            const changed = jest.fn();
+            const changed = vi.fn();
             window.addEventListener(CHANGED_EVENT, changed);
             update.mockImplementation(() => Promise.resolve({data: {securityUpdates: {updateSettings: {
                 ok: true, errors: [], settings: {...settings, refreshIntervalHours: 6, defaultStoreUrl: 'https://saved.example'}
@@ -367,7 +368,7 @@ describe('SettingsForm', () => {
         });
 
         test('a successful save calls onSettingsChanged, so that the page reads its report again; a refused one does not', async () => {
-            const onSettingsChanged = jest.fn();
+            const onSettingsChanged = vi.fn();
             update.mockImplementationOnce(() => Promise.resolve({data: {securityUpdates: {updateSettings: {
                 ok: false, settings: null, errors: [{field: 'refreshIntervalHours', code: 'OUT_OF_RANGE'}]
             }}}}));
@@ -655,7 +656,7 @@ describe('SettingsForm', () => {
         });
 
         test('the chosen position is sent in the mutation and, alone, applies at once', async () => {
-            const changed = jest.fn();
+            const changed = vi.fn();
             window.addEventListener(CHANGED_EVENT, changed);
             update.mockImplementation(({variables}) => Promise.resolve({data: {securityUpdates: {updateSettings: {
                 ok: true, errors: [], settings: {...settings, bannerPosition: variables.input.bannerPosition}
