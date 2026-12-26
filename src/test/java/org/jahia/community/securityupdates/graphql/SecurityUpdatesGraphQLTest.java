@@ -58,7 +58,7 @@ class SecurityUpdatesGraphQLTest {
     @DisplayName("exposes the report of the service")
     void query() {
         SecurityUpdateService service = mock(SecurityUpdateService.class);
-        when(service.getReportView()).thenReturn(new org.jahia.community.securityupdates.model.ReportView(report(), false, null, false));
+        when(service.getReportView()).thenReturn(new org.jahia.community.securityupdates.model.ReportView(report(), false, null, false, true));
         ServiceLocator.override(() -> service);
 
         GqlSecurityReport gql = new SecurityUpdatesQuery().getReport();
@@ -96,7 +96,7 @@ class SecurityUpdatesGraphQLTest {
     @DisplayName("only https advisory links are exposed")
     void onlyHttpsLinks() {
         SecurityUpdateService service = mock(SecurityUpdateService.class);
-        when(service.getReportView()).thenReturn(new org.jahia.community.securityupdates.model.ReportView(report(), false, null, false));
+        when(service.getReportView()).thenReturn(new org.jahia.community.securityupdates.model.ReportView(report(), false, null, false, true));
         ServiceLocator.override(() -> service);
 
         assertThat(new SecurityUpdatesQuery().getReport().getFindings().get(0).getAdvisories().get(1).getUrl()).isNull();
@@ -139,7 +139,7 @@ class SecurityUpdatesGraphQLTest {
     @DisplayName("the refresh mutation runs an on-demand refresh")
     void mutation() {
         SecurityUpdateService service = mock(SecurityUpdateService.class);
-        when(service.refresh()).thenReturn(new org.jahia.community.securityupdates.model.ReportView(report(), true, null, false));
+        when(service.refresh()).thenReturn(new org.jahia.community.securityupdates.model.ReportView(report(), true, null, false, true));
         ServiceLocator.override(() -> service);
 
         GqlSecurityReport gql = new SecurityUpdatesMutation().refresh();
@@ -156,7 +156,7 @@ class SecurityUpdatesGraphQLTest {
         SecurityReport base = new SecurityReport(ReportStatus.PARTIAL, CHECKED, SUCCESS, "8.2.2.1", List.of(
                 new StoreError("https://store.example.org", StoreErrorKind.INVALID_URL, StoreErrorDetail.NOT_HTTPS, "Plain http"),
                 new StoreError(null, StoreErrorKind.STALE, "old")), List.of());
-        when(service.getReportView()).thenReturn(new ReportView(base, false, CHECKED.plusSeconds(3600), true));
+        when(service.getReportView()).thenReturn(new ReportView(base, false, CHECKED.plusSeconds(3600), true, false));
         ServiceLocator.override(() -> service);
 
         GqlSecurityReport gql = new SecurityUpdatesQuery().getReport();

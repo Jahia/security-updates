@@ -634,6 +634,29 @@ Notes:
 - Advisory `url`s are returned only when they start with `https://`.
 - `storeHost` is the lower-case host of the store whose feed published the advisory or the owner report.
 
+## Java API
+
+Another module can read the security updates of the installed modules of this node through the OSGi service
+`org.jahia.community.securityupdates.api.SecurityUpdates`. Only the package `org.jahia.community.securityupdates.api`
+is exported, and it follows the OSGi semantic versioning.
+
+```java
+SecurityUpdatesReport report = securityUpdates.getReport();
+if (report.isUsable()) {
+    for (SecurityUpdate update : report.getUpdates()) {
+        // getModuleName(), getGroupId(), getInstalledVersion(), getFixedVersion(), isJahiaAdvisory(), getAdvisories()
+    }
+}
+```
+
+- `isUsable()` is false when no security feed was read in the last two refresh intervals, also when the checks run and
+  fail. The list is then empty, and says nothing about the installed modules: `getStatus()` gives the reason, to log it.
+- `getFixedVersion()` is the smallest version that fixes every issue of the update.
+- The report is the one of the last check. The caller compares `getInstalledVersion()` with the version that runs now.
+- Jahia itself (`jahia-core`) is not in the list: it is not a module.
+
+`module-management-community` uses it to install only the security updates on a schedule.
+
 ## Security
 
 - **Permissions.** Reading is for `adminTemplates`. Changing the settings is for `admin`, so that a module

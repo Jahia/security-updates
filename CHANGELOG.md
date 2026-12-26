@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Other modules can read the security updates of the installed modules through a Java API: the OSGi service
+  `org.jahia.community.securityupdates.api.SecurityUpdates`.
+
 ### Fixed
 
 - The menu entry of the module in the administration has an icon.

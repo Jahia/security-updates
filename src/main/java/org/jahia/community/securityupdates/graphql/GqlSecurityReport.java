@@ -35,7 +35,7 @@ public class GqlSecurityReport {
         return new GqlSecurityReport(new ReportView(new SecurityReport(ReportStatus.UNAVAILABLE, null, null, null,
                 Collections.singletonList(new StoreError(null, StoreErrorKind.UNAVAILABLE,
                         "The security updates service is not running")),
-                Collections.emptyList()), false, null, false));
+                Collections.emptyList()), false, null, false, false));
     }
 
     @GraphQLField

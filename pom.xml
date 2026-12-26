@@ -8,7 +8,7 @@
     </parent>
     <groupId>org.jahia.community</groupId>
     <artifactId>security-updates</artifactId>
-    <version>1.2.1-SNAPSHOT</version>
+    <version>1.3.0-SNAPSHOT</version>
     <packaging>bundle</packaging>
     <name>Security updates</name>
     <description>Lists the installed Jahia components (core and modules) that have updates fixing security issues, from the Jahia Store security feed</description>
@@ -36,6 +36,7 @@
         <jahia.plugin.version>6.9</jahia.plugin.version>
         <jahia-deploy-on-site>system</jahia-deploy-on-site>
         <jahia-depends>serverSettings,graphql-dxm-provider,app-shell=4.1</jahia-depends>
+        <export-package>org.jahia.community.securityupdates.api;version="1.0.0"</export-package>
         <maven.compiler.source>11</maven.compiler.source>
         <maven.compiler.target>11</maven.compiler.target>
         <maven.compiler.release>11</maven.compiler.release>
