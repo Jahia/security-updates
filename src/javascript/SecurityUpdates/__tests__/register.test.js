@@ -1,4 +1,5 @@
 import {vi} from 'vitest';
+import {Reload} from '@jahia/moonstone';
 import {registry} from '@jahia/ui-extender';
 import registerRoute, {ROUTE_KEY} from '../register';
 import {SecurityUpdates} from '../SecurityUpdates';
@@ -21,6 +22,7 @@ describe('register', () => {
             label: 'security-updates:label',
             isSelectable: true
         }));
+        expect(route.icon.type).toBe(Reload);
         expect(route.render().type).toBe(SecurityUpdates);
     });
 });
