@@ -651,7 +651,12 @@ if (report.isUsable()) {
 
 - `isUsable()` is false when no security feed was read in the last two refresh intervals, also when the checks run and
   fail. The list is then empty, and says nothing about the installed modules: `getStatus()` gives the reason, to log it.
-- `getFixedVersion()` is the smallest version that fixes every issue of the update.
+- `isUsable()` is true as soon as one store gave a recent feed. The updates of a store that stopped answering come from
+  the last feed read from it, however old.
+- `getFixedVersion()` is the smallest version that fixes every issue of the update. It can require a later Jahia than the
+  one of this server: the caller checks it before an installation.
+- `isJahiaAdvisory()` is true for the advisories of a store feed, whoever runs that store, and false for the versions
+  that the owner of a module flagged.
 - The report is the one of the last check. The caller compares `getInstalledVersion()` with the version that runs now.
 - Jahia itself (`jahia-core`) is not in the list: it is not a module.
 

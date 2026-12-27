@@ -28,7 +28,8 @@ public final class SecurityUpdatesReport {
 
     /**
      * @return false when no recent security feed was read: an empty list then says nothing about the installed modules.
-     * True does not mean that every store answered ({@code PARTIAL}).
+     * True does not mean that every store answered ({@code PARTIAL}): the updates of a store that stopped answering
+     * come from the last feed read from it, however old.
      */
     public boolean isUsable() {
         return usable;

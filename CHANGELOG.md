@@ -6,10 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-27
+
+It requires Jahia 8.2.3.11 or later (1.2.0 required 8.2.2.0), and app-shell 4.1.
+
 ### Added
 
 - Other modules can read the security updates of the installed modules through a Java API: the OSGi service
   `org.jahia.community.securityupdates.api.SecurityUpdates`.
+
+### Changed
+
+- The administration page is built with Vite for app-shell 4.1, which is why this version needs a later Jahia.
 
 ### Fixed
 
