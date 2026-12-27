@@ -6,12 +6,8 @@ modules) for which the Jahia Store publishes updates that fix security issues, m
 version, whether that version runs on this Jahia, the severity and the advisories (id, title, link,
 CVEs).
 
-> **Status: the Jahia Store does not publish the security feed yet.** It will publish it in a later
-> version. Until then, the page shows **Not available yet** and the report status is `UNAVAILABLE` with a
-> `NOT_PUBLISHED` error. This is expected. There is nothing to configure and nothing is broken. The module
-> starts finding updates by itself on the first check after the store publishes the feed. In the meantime
-> you can point it at a store or a feed of your own (see [Data sources](#data-sources) and
-> [Hosting a feed](#hosting-a-feed)).
+The Jahia Store publishes the security feed, and the module reads it with its default settings. You can also point the
+module at a store or a feed of your own (see [Data sources](#data-sources) and [Hosting a feed](#hosting-a-feed)).
 
 ## Requirements
 
@@ -746,7 +742,7 @@ and `log:set INFO org.jahia.community.securityupdates` to go back.
 
 | Symptom | Cause | Action |
 |---|---|---|
-| "Not available yet", `NOT_PUBLISHED` | The store does not publish the security feed yet. | Nothing. Wait for the store to publish it, or add an `extraFeedUrls` feed. If another feed works and you want no `PARTIAL` status, set `useForgeSettings=false` and empty `defaultStoreUrl`. |
+| "Not available yet", `NOT_PUBLISHED` | The store answers 404 for the feed. The Jahia Store publishes one, so the address is probably that of another store. | Check the store address in the module manager or in `defaultStoreUrl`, or add an `extraFeedUrls` feed. If another feed works and you want no `PARTIAL` status, set `useForgeSettings=false` and empty `defaultStoreUrl`. |
 | "No security data" with `UNAVAILABLE`, detail `SSRF_BLOCKED` | The store name resolves to an internal address. | Add the host to `jahia.httpClient.allowedInternalHosts` and restart Jahia. |
 | Detail `CONNECTION` or `TIMEOUT` | No route, proxy, DNS or TLS problem from this node, or a slow store. With the message "Not checked: the check ran out of time", the 5 minutes of the check ran out before this store. | Check the outbound HTTPS and the proxy from the node, and the DEBUG log. Remove slow stores. |
 | Detail `HTTP_STATUS` | The store answered with a status other than 200, 404, 401, 403 or a redirect. | Check the store, or try again later. |
