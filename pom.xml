@@ -8,7 +8,7 @@
     </parent>
     <groupId>org.jahia.community</groupId>
     <artifactId>security-updates</artifactId>
-    <version>1.3.0</version>
+    <version>1.3.1-SNAPSHOT</version>
     <packaging>bundle</packaging>
     <name>Security updates</name>
     <description>Lists the installed Jahia components (core and modules) that have updates fixing security issues, from the Jahia Store security feed</description>
