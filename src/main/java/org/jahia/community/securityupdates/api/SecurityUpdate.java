@@ -40,12 +40,15 @@ public final class SecurityUpdate {
         return installedVersion;
     }
 
-    /** @return the smallest version that fixes every issue of this update */
+    /**
+     * @return the smallest version that fixes every issue of this update. It can require a later Jahia than the one of
+     * this server: check it before an installation.
+     */
     public String getFixedVersion() {
         return fixedVersion;
     }
 
-    /** @return true for Jahia advisories, false for versions that the owner of the module flagged on the store */
+    /** @return true for the advisories of a store feed, whoever runs that store, false for versions that the owner of the module flagged on the store */
     public boolean isJahiaAdvisory() {
         return jahiaAdvisory;
     }
