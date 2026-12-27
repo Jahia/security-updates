@@ -19,6 +19,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@SuppressWarnings({"removal", "java:S5738"}) // the legacy MailService, as in JahiaMailSender
 class JahiaMailSenderTest {
 
     private static final EmailMessage MESSAGE = new EmailMessage("Subject", "Text", "<p>Html</p>");

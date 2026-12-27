@@ -34,6 +34,9 @@ import java.util.function.Supplier;
  * caller (the check thread) waits for it at most {@link #SEND_TIMEOUT}. A call still running then is reported as
  * not sent (it may still go out later) and the check goes on.
  */
+// java:S5738: the legacy MailService is marked for removal since Jahia 8.2.4, and it still sends the mail there; the move to
+// org.jahia.api.mail.MailService changes how the recipient is found, so it is a change of its own
+@SuppressWarnings({"removal", "java:S5738"})
 @Component(service = MailSender.class)
 public class JahiaMailSender implements MailSender {
 
