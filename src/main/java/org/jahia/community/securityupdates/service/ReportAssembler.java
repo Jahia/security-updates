@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -61,6 +62,10 @@ final class ReportAssembler {
 
     private final Map<String, SecurityFeed> lastGoodFeeds = new HashMap<>();
     private final Map<String, ModuleCatalog> lastGoodCatalogs = new HashMap<>();
+    /** When each feed of {@link #lastGoodFeeds} was read. */
+    private final Map<String, Instant> feedReadAt = new HashMap<>();
+    /** Read by other threads than the one of the check. */
+    private volatile Instant lastFeedAt;
     /** Keys of the findings already logged; a finding that disappears is logged again when it comes back. */
     private final Set<String> loggedFindings = new HashSet<>();
     private final Consumer<Finding> warnSink;
@@ -72,6 +77,13 @@ final class ReportAssembler {
     ReportAssembler(Consumer<Finding> warnSink, Clock clock) {
         this.warnSink = warnSink;
         this.clock = clock;
+    }
+
+    /**
+     * @return when a feed of the last report was last read, or null; a check that shows only kept feeds does not change it
+     */
+    Instant getLastFeedAt() {
+        return lastFeedAt;
     }
 
     /** What the check reads from and the context it runs in. */
@@ -131,6 +143,8 @@ final class ReportAssembler {
         }
         lastGoodFeeds.keySet().retainAll(seen);
         lastGoodCatalogs.keySet().retainAll(seen);
+        feedReadAt.keySet().retainAll(seen);
+        lastFeedAt = feedReadAt.values().stream().max(Comparator.naturalOrder()).orElse(null);
 
         List<InstalledComponent> modules = sources.installedComponents.installedModules();
         MatchResult match = new SecurityMatcher(sources.jahiaVersion).match(modules, feeds, ModuleCatalog.merge(catalogs));
@@ -206,6 +220,7 @@ final class ReportAssembler {
         boolean freshFeed = result.getFeed() != null;
         if (freshFeed) {
             lastGoodFeeds.put(url, result.getFeed());
+            feedReadAt.put(url, clock.instant());
         }
         boolean freshCatalog = result.getCatalog() != null;
         if (freshCatalog) {

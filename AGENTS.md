@@ -7,10 +7,11 @@ fix security issues, from the Jahia Store security feed. Admin UI at
 
 ## Key Facts
 
-- **groupId:artifactId**: `org.jahia.community:security-updates` | **version**: `1.2.1-SNAPSHOT`
+- **groupId:artifactId**: `org.jahia.community:security-updates` | **version**: `1.3.0-SNAPSHOT`
 - **Parent**: `org.jahia.modules:jahia-modules:8.2.3.11` (gives `Jahia-Required-Version: 8.2.3.11`), Java 11
   source level (no records, no pattern-matching `instanceof`), `jahia-module-type` system, no module signature
-- **Java package**: `org.jahia.community.securityupdates` (`model`, `matching`, `feed`, `service`, `graphql`)
+- **Java package**: `org.jahia.community.securityupdates` (`model`, `matching`, `feed`, `service`, `graphql`, and `api`,
+  the only exported one)
 - **jahia-depends**: `serverSettings,graphql-dxm-provider,app-shell=4.1`
 - **Permissions**: `adminTemplates` reads (report, banner, settings, email, refresh) and gates the admin route;
   `admin` (server administrators) writes (`updateSettings`, `resetSettings`, `sendTestEmail`, `canEdit`) and sees
@@ -20,7 +21,7 @@ fix security issues, from the Jahia Store security feed. Admin UI at
   constants in `graphql.Permissions`; there is no `src/main/import`.
 - **Config PID**: `org.jahia.community.securityupdates` (default file in
   `src/main/resources/META-INF/configurations/`, first line `# default configuration - won't be overridden`)
-- Compiled against the Jahia 8.2.3.11 API (the parent, and the minimum Jahia since 1.2.1). Until 1.2.0 the module
+- Compiled against the Jahia 8.2.3.11 API (the parent, and the minimum Jahia since 1.3.0). Until 1.2.0 the module
   compiled against 8.2.2.0 and detected the newer APIs at runtime by name, as `JahiaHttpFetcher.JAHIA_SCREENING_CLASS`
   and `StoreClient.JAHIA_SSRF_BLOCKED`; that code is still there, and on 8.2.3.11 it always finds them.
 - Outbound HTTP: SSRF screening (`jahia.httpClient.blockInternalAddresses`, `false` when absent, and Jahia ships
@@ -67,6 +68,7 @@ fix security issues, from the Jahia Store security feed. Admin UI at
 | `service.Colors`, `service.ContrastSuggestions` | WCAG contrast (7:1); suggestion by HSL lightness, same algorithm as `Settings/contrastSuggestions.js`, both pinned by `src/test/resources/contrast-suggestions.json` |
 | `service.SettingsValidator` | Strict validation of a full settings set (UI): per-field errors (`NOT_HTTPS`, `TOO_MANY`, ...), nothing written on error |
 | `service.SettingsStore` (DS) | `synchronized`; creates a new `.cfg` through a hard link (`Files.createLink`), so an existing file is never replaced; without hard links it checks that the file does not exist, then moves without `REPLACE_EXISTING`; refuses to write when the `.cfg` exists but is not loaded yet (`WRITE_FAILED` in the UI, ERROR `Could not save the security updates settings` in the log, file never overwritten); writes every key through `ConfigurationAdmin.getConfiguration(PID, "?").update(...)` with `MapDictionary` (`FrameworkUtil.asDictionary` is not available on R7), keeping `felix.fileinstall.filename` and the hidden key; audit INFO log, which never shows the `user:password@` part of a URL (nor does the `settings` query); `load()` serves the `settings` query |
+| `api.SecurityUpdates` / `service.ExportedSecurityUpdates` (DS) | The Java API for the other modules (user: `module-management-community`). Exported package, version in the `export-package` property of the pom, semantic versioning: raise it with each change, a breaking one raises the major. `module-management-community` calls it by reflection, so no build fails on a rename: keep the names. JDK types only, no `model` type leaks. `isUsable()` is true for `OK` and `PARTIAL` when a feed was read in the last two refresh intervals (`ReportView.isFeedRecent()`: a check that fails keeps old feeds, so `checkedAt` does not tell); an unusable report lists no update; `jahia-core` is left out |
 | `graphql.*` | One namespace: `Query.securityUpdates { report banner settings }`, `Mutation.securityUpdates { refresh updateSettings(input) resetSettings }`; `SecurityUpdatesAdvisory.storeHost: String!` is the lower-case host of the store that published the advisory or owner report; `lastSuccess` is the last check whose status was `OK`; input type `InputSecurityUpdatesSettingsValues`; `SecurityUpdatesGraphQLExtensionsProvider` (DS) holds the services, `ServiceLocator` reads them |
 
 DS packages are listed one by one in `_dsannotations` (class patterns, `<package>.*`): add a new

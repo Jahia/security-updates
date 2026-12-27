@@ -256,7 +256,8 @@ public class SecurityUpdateService {
             SecurityReport current = report != null ? report : SecurityReport.notChecked(jahiaVersion.get());
             boolean stale = isStale(current);
             // a check still running after the check was disabled publishes nothing: it is not shown as in progress
-            return new ReportView(stale ? staleReport(current) : current, running && settings.isEnabled(), nextCheckAt, stale);
+            return new ReportView(stale ? staleReport(current) : current, running && settings.isEnabled(), nextCheckAt, stale,
+                    isRecent(assembler.getLastFeedAt()));
         }
     }
 
@@ -583,8 +584,13 @@ public class SecurityUpdateService {
         if (reference == null) {
             return false;
         }
+        return !isRecent(reference);
+    }
+
+    /** Lock held. */
+    private boolean isRecent(Instant instant) {
         Duration limit = Duration.ofHours((long) STALE_INTERVALS * settings.getRefreshIntervalHours());
-        return reference.plus(limit).isBefore(clock.instant());
+        return instant != null && !instant.plus(limit).isBefore(clock.instant());
     }
 
     private static SecurityReport staleReport(SecurityReport current) {
