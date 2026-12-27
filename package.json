@@ -1,6 +1,6 @@
 {
   "name": "@jahia/security-updates",
-  "version": "1.3.0-SNAPSHOT",
+  "version": "1.3.0",
   "type": "module",
   "private": true,
   "description": "Lists the installed Jahia components that have security updates, from the Jahia Store security feed",
